@@ -2,6 +2,7 @@ using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Data;
+using ModularBlazor.Module.ERP.Projects.Core.CostAggregate;
 using ModularBlazor.Module.ERP.Projects.Core.EmployeeAggregate;
 using ModularBlazor.Module.ERP.Projects.Core.PartyAggregate;
 using ModularBlazor.Module.ERP.Projects.Core.CompanyAggregate;
@@ -31,6 +32,7 @@ public sealed class ProjectsDbContext(DbContextOptions<ProjectsDbContext> option
     public DbSet<Rate> Rates => Set<Rate>();
     public DbSet<ProjectSettings> Settings => Set<ProjectSettings>();
     public DbSet<Timesheet> Timesheets => Set<Timesheet>();
+    public DbSet<ProjectCost> ProjectCosts => Set<ProjectCost>();
 
     protected override void ConfigureModel(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

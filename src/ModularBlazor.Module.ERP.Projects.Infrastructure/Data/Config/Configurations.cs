@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ModularBlazor.Module.ERP.Projects.Core;
+using ModularBlazor.Module.ERP.Projects.Core.CostAggregate;
 using ModularBlazor.Module.ERP.Projects.Core.EmployeeAggregate;
 using ModularBlazor.Module.ERP.Projects.Core.PartyAggregate;
 using ModularBlazor.Module.ERP.Projects.Core.CompanyAggregate;
@@ -34,6 +35,21 @@ public sealed class PartyCopyConfiguration : IEntityTypeConfiguration<PartyCopy>
         party.Property(p => p.NameAr).HasMaxLength(Rules.NameMaxLength);
         party.Ignore(p => p.CanBeBilled);
         party.HasIndex(p => new { p.TenantId, p.Code }).IsUnique();
+    }
+}
+
+public sealed class ProjectCostConfiguration : IEntityTypeConfiguration<ProjectCost>
+{
+    public void Configure(EntityTypeBuilder<ProjectCost> cost)
+    {
+        cost.ToTable("project_costs");
+        cost.Property(c => c.CompanyCode).HasMaxLength(Rules.CompanyCodeMaxLength);
+        cost.Property(c => c.ProjectCode).HasMaxLength(Rules.PartyCodeMaxLength);
+        cost.Property(c => c.Source).HasMaxLength(20);
+        cost.Property(c => c.DocumentNumber).HasMaxLength(50);
+        cost.Property(c => c.Amount).HasPrecision(18, 2);
+        cost.HasIndex(c => new { c.TenantId, c.CompanyCode, c.Source, c.DocumentNumber, c.ProjectCode }).IsUnique();
+        cost.HasIndex(c => new { c.TenantId, c.CompanyCode, c.ProjectCode, c.Date });
     }
 }
 

@@ -1,0 +1,142 @@
+@page "/erp-projects/costs"
+@inherits ProjectsPageBase
+@using System.Globalization
+@using System.Net.Http.Json
+
+@* Costs: what each project cost in each month of a year: the hours (at the cost rates), the expense claims and the supplier bills that name the project, and the documents behind them. A MudTail data table for the totals; plain markup for the cards and the document table. *@
+
+<PageHeader Title="@L["Project costs"]" />
+
+<div class="mud-container rp-page">
+  <header class="rp-header">
+    <form class="rp-toolbar" id="rp-filter" @onsubmit="LoadAsync" @onsubmit:preventDefault>
+      <label class="rp-field">@L["Company"]
+        <select id="rp-company" class="mud-input-slot" value="@_company" @onchange="ChooseCompanyAsync" disabled="@Busy">
+          @foreach (var c in _companies)
+          {
+            <option value="@c.Code">@($"{c.Code} - {Name(c.NameEn, c.NameAr)}")</option>
+          }
+        </select>
+      </label>
+      <label class="rp-field">@L["Year"]<input id="rp-f-year" type="number" min="2000" max="2100" class="mud-input-slot" dir="ltr" @bind="_year" /></label>
+      <label class="rp-field">@L["Project code"]<input id="rp-f-project" class="mud-input-slot" dir="ltr" maxlength="20" @bind="_project" /></label>
+      <button type="submit" id="rp-f-go" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@(Busy || _company.Length == 0)">@L["Show"]</button>
+    </form>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 rp-error" role="alert">@Error</p>
+  }
+
+  <section class="mud-paper mud-elevation-2 rp-card" id="rp-costs-card">
+    <MudTailDataTable @ref="_table" Columns="Columns" EmptyText="@L["No costs in this year."]" />
+    @if (_totals is { } t)
+    {
+      <dl class="rp-facts" id="rp-costs-totals">
+        <div><dt>@L["Hours"]</dt><dd><bdi dir="ltr" id="rp-total-labour">@Money(t.Labour)</bdi></dd></div>
+        <div><dt>@L["Expense claims"]</dt><dd><bdi dir="ltr" id="rp-total-expenses">@Money(t.Expenses)</bdi></dd></div>
+        <div><dt>@L["Supplier bills"]</dt><dd><bdi dir="ltr" id="rp-total-purchases">@Money(t.Purchases)</bdi></dd></div>
+        <div><dt>@L["Total"]</dt><dd><bdi dir="ltr" id="rp-total-all">@Money(t.Total)</bdi></dd></div>
+      </dl>
+    }
+    <p class="mud-typography mud-typography-body2 rp-muted">@L["The cost of hours is the approved timesheets at the cost rates of the day. Claims and bills count without tax; a debit note takes back. A project code that is not a project here shows by its code."]</p>
+  </section>
+
+  @if (_documents is { } docs)
+  {
+    <section class="mud-paper mud-elevation-2 rp-card" id="rp-docs-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Claims and bills"]</h2>
+      @if (docs.Count == 0)
+      {
+        <p class="rp-muted" id="rp-docs-empty">@L["No claims or bills name a project in this year."]</p>
+      }
+      else
+      {
+        <div class="rp-scroll">
+          <table class="rp-table" id="rp-docs">
+            <thead><tr><th>@L["Date"]</th><th>@L["Project"]</th><th>@L["Document"]</th><th>@L["Kind"]</th><th class="rp-num">@L["Amount"]</th></tr></thead>
+            <tbody>
+              @foreach (var d in docs)
+              {
+                <tr>
+                  <td><bdi dir="ltr">@d.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</bdi></td>
+                  <td><bdi dir="ltr">@d.ProjectCode</bdi></td>
+                  <td><bdi dir="ltr">@d.DocumentNumber</bdi></td>
+                  <td>@(d.Source == "expense-claim" ? L["Expense claim"] : L["Supplier bill"])</td>
+                  <td class="rp-num"><bdi dir="ltr">@Money(d.Amount)</bdi></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  }
+</div>
+
+@code {
+  private sealed record Company(string Code, string NameEn, string NameAr);
+
+  private List<Company> _companies = [];
+  private string _company = "";
+  private int _year = DateTime.Today.Year;
+  private string _project = "";
+  private ProjectCostTotalsDto? _totals;
+  private List<ProjectCostDocumentDto>? _documents;
+  private MudTailDataTable? _table;
+  private List<object>? _rows;
+
+  private IReadOnlyList<object> Columns =>
+  [
+    new { key = "project", title = L["Project"].Value },
+    new { key = "month", title = L["Month"].Value, width = "110px" },
+    new { key = "labour", title = L["Hours"].Value, width = "130px" },
+    new { key = "expenses", title = L["Expense claims"].Value, width = "130px" },
+    new { key = "purchases", title = L["Supplier bills"].Value, width = "130px" },
+    new { key = "total", title = L["Total"].Value, width = "130px" },
+  ];
+
+  private static string Money(decimal amount) => amount.ToString("N2", CultureInfo.InvariantCulture);
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender)
+    {
+      await RunAsync(async () =>
+      {
+        _companies = await HttpClients.CreateClient(HttpClientNames.WebApi).GetFromJsonAsync<List<Company>>("api/erp-masterdata/companies") ?? [];
+        _company = _companies.FirstOrDefault()?.Code ?? "";
+      });
+      await LoadAsync();
+    }
+    if (_rows is { } rows && _table is not null)
+    {
+      _rows = null;
+      await _table.SetDataAsync(rows);
+    }
+  }
+
+  private async Task ChooseCompanyAsync(ChangeEventArgs e)
+  {
+    _company = e.Value?.ToString() ?? "";
+    await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    if (_company.Length == 0) return;
+    var project = string.IsNullOrWhiteSpace(_project) ? null : _project.Trim();
+    await RunAsync(async () =>
+    {
+      _totals = await Api.GetCostTotalsAsync(_company, _year, project);
+      _documents = [.. await Api.ListCostDocumentsAsync(_company, new DateOnly(_year, 1, 1), new DateOnly(_year, 12, 31), project)];
+      _rows = [.. _totals.Rows.Select(r => (object)new
+      {
+        id = $"{r.ProjectCode}:{r.Month}",
+        project = r.NameEn is null ? r.ProjectCode : $"{r.ProjectCode} - {Name(r.NameEn, r.NameAr ?? "")}",
+        month = $"{_year}-{r.Month:00}", labour = Money(r.Labour), expenses = Money(r.Expenses), purchases = Money(r.Purchases), total = Money(r.Total),
+      })];
+    });
+  }
+}

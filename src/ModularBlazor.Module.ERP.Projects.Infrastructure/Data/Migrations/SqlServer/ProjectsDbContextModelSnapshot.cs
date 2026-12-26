@@ -72,6 +72,61 @@ namespace ModularBlazor.Module.ERP.Projects.Infrastructure.Data.Migrations.SqlSe
                     b.ToTable("companies", "erp_projects");
                 });
 
+            modelBuilder.Entity("ModularBlazor.Module.ERP.Projects.Core.CostAggregate.ProjectCost", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("CompanyCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("DocumentNumber")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("ProjectCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("SourceVersion")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "CompanyCode", "ProjectCode", "Date");
+
+                    b.HasIndex("TenantId", "CompanyCode", "Source", "DocumentNumber", "ProjectCode")
+                        .IsUnique();
+
+                    b.ToTable("project_costs", "erp_projects");
+                });
+
             modelBuilder.Entity("ModularBlazor.Module.ERP.Projects.Core.EmployeeAggregate.EmployeeCopy", b =>
                 {
                     b.Property<int>("Id")

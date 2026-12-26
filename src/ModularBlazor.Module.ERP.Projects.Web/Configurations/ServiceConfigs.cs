@@ -25,6 +25,8 @@ public static class ServiceConfigs
         services.AddIntegrationHandler<EmployeeChangedHandler>(ProjectsEvents.EmployeeChanged);
         services.AddIntegrationHandler<UseCases.Timesheets.EntryPostedHandler>(ProjectsEvents.EntryPosted);
         services.AddIntegrationHandler<UseCases.Timesheets.PostingRejectedHandler>(ProjectsEvents.PostingRejected);
+        services.AddIntegrationHandler<UseCases.Costs.ClaimPostedHandler>(ProjectsEvents.ClaimPosted);
+        services.AddIntegrationHandler<UseCases.Costs.PurchasePostedHandler>(ProjectsEvents.PurchasePosted);
 
         services.AddMediatorSourceGen();
         return services;

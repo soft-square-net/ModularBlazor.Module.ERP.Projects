@@ -13,6 +13,7 @@ public sealed class ProjectsRoutes : ICarterModule
         ProjectEndpoints.Map(app.MapGroup("/projects").WithTags("Projects").AddEndpointFilter<ProjectsProblemsFilter>());
         RateEndpoints.Map(app.MapGroup("/rates").WithTags("Projects").AddEndpointFilter<ProjectsProblemsFilter>());
         TimesheetEndpoints.Map(app.MapGroup("/timesheets").WithTags("Projects").AddEndpointFilter<ProjectsProblemsFilter>());
+        CostEndpoints.Map(app.MapGroup("/costs").WithTags("Projects").AddEndpointFilter<ProjectsProblemsFilter>());
         SettingsEndpoints.Map(app.MapGroup("/settings").WithTags("Projects").AddEndpointFilter<ProjectsProblemsFilter>());
         CustomerEndpoints.MapEmployees(app.MapGroup("/employees").WithTags("Projects").AddEndpointFilter<ProjectsProblemsFilter>());
     }

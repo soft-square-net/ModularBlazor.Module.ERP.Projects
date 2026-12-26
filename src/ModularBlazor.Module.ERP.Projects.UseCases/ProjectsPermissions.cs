@@ -11,6 +11,7 @@ public static class ProjectsPermissions
     public const string TimesheetsRead = "erp-projects.timesheets.read";
     public const string TimesheetsWrite = "erp-projects.timesheets.write";
     public const string TimesheetsApprove = "erp-projects.timesheets.approve";
+    public const string CostsRead = "erp-projects.costs.read";
 
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
@@ -22,6 +23,7 @@ public static class ProjectsPermissions
         new(SettingsWrite, "Change a company's timesheet settings: the day the week starts on and the daily cap of hours"),
         new(TimesheetsRead, "View timesheets, for the companies the user may see"),
         new(TimesheetsWrite, "Open, write, submit, reopen and delete timesheets"),
-        new(TimesheetsApprove, "Approve or reject a submitted timesheet (not the person who submitted it) and send its cost entry to Finance")
+        new(TimesheetsApprove, "Approve or reject a submitted timesheet (not the person who submitted it) and send its cost entry to Finance"),
+        new(CostsRead, "View what each project cost by month: the cost of hours (from the cost rates), expense claims and supplier bills (kept apart, as it shows rates)")
     ];
 }

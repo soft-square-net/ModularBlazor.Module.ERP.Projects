@@ -3,7 +3,7 @@
   "info": {
     "title": "Projects",
     "description": "ERP projects and timesheets: projects with tasks, hours booked by people and approved by the project manager, billing. P0: the module, with company, customer and employee copies.",
-    "version": "0.3.0"
+    "version": "0.4.0"
   },
   "servers": [
     {
@@ -1397,6 +1397,110 @@
         }
       }
     },
+    "/api/erp-projects/costs/{company}/totals": {
+      "get": {
+        "tags": [
+          "Projects"
+        ],
+        "operationId": "Projects_GetCostTotals",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectCostTotalsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/erp-projects/costs/{company}/documents": {
+      "get": {
+        "tags": [
+          "Projects"
+        ],
+        "operationId": "Projects_ListCostDocuments",
+        "parameters": [
+          {
+            "name": "company",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectCostDocumentDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/erp-projects/settings/{company}": {
       "get": {
         "tags": [
@@ -1711,6 +1815,78 @@
           }
         }
       },
+      "ProjectCostDocumentDto": {
+        "required": [
+          "projectCode",
+          "source",
+          "documentNumber",
+          "date",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "projectCode": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "documentNumber": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "ProjectCostTotalsDto": {
+        "required": [
+          "companyCode",
+          "year",
+          "rows",
+          "labour",
+          "expenses",
+          "purchases",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "companyCode": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectMonthDto"
+            }
+          },
+          "labour": {
+            "type": "number",
+            "format": "double"
+          },
+          "expenses": {
+            "type": "number",
+            "format": "double"
+          },
+          "purchases": {
+            "type": "number",
+            "format": "double"
+          },
+          "total": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "ProjectDto": {
         "required": [
           "id",
@@ -1937,6 +2113,56 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "ProjectMonthDto": {
+        "required": [
+          "projectCode",
+          "nameEn",
+          "nameAr",
+          "month",
+          "labour",
+          "expenses",
+          "purchases",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "projectCode": {
+            "type": "string"
+          },
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nameAr": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "month": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "labour": {
+            "type": "number",
+            "format": "double"
+          },
+          "expenses": {
+            "type": "number",
+            "format": "double"
+          },
+          "purchases": {
+            "type": "number",
+            "format": "double"
+          },
+          "total": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
