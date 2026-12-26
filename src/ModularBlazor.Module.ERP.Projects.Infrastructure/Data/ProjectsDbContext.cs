@@ -2,10 +2,12 @@ using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using soft.square.net.WebApi.Contracts.Tenancy;
 using soft.square.net.WebApi.Data;
+using ModularBlazor.Module.ERP.Projects.Core.BillingAggregate;
 using ModularBlazor.Module.ERP.Projects.Core.CostAggregate;
 using ModularBlazor.Module.ERP.Projects.Core.EmployeeAggregate;
 using ModularBlazor.Module.ERP.Projects.Core.PartyAggregate;
 using ModularBlazor.Module.ERP.Projects.Core.CompanyAggregate;
+using ModularBlazor.Module.ERP.Projects.Core.MilestoneAggregate;
 using ModularBlazor.Module.ERP.Projects.Core.ProjectAggregate;
 using ModularBlazor.Module.ERP.Projects.Core.RateAggregate;
 using ModularBlazor.Module.ERP.Projects.Core.SettingsAggregate;
@@ -33,6 +35,8 @@ public sealed class ProjectsDbContext(DbContextOptions<ProjectsDbContext> option
     public DbSet<ProjectSettings> Settings => Set<ProjectSettings>();
     public DbSet<Timesheet> Timesheets => Set<Timesheet>();
     public DbSet<ProjectCost> ProjectCosts => Set<ProjectCost>();
+    public DbSet<Milestone> Milestones => Set<Milestone>();
+    public DbSet<BillingRun> BillingRuns => Set<BillingRun>();
 
     protected override void ConfigureModel(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

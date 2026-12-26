@@ -44,6 +44,12 @@
           <label class="rp-field">@L["Most hours in a day"]<input id="rp-daily-cap" type="number" step="0.25" min="0.25" max="24" class="mud-input-slot" dir="ltr" required @bind="_cap" /></label>
         </div>
         <p class="mud-typography mud-typography-body2 rp-muted">@L["The day the week starts on cannot change once the company has timesheets."]</p>
+        <h2 class="mud-typography mud-typography-h6">@L["Billing"]</h2>
+        <div class="rp-form">
+          <label class="rp-field">@L["Revenue account for invoices"]<input id="rp-billing-account" class="mud-input-slot" dir="ltr" maxlength="20" @bind="_account" /></label>
+          <label class="rp-field">@L["Tax code on invoice lines"]<input id="rp-billing-tax" class="mud-input-slot" dir="ltr" maxlength="20" @bind="_tax" /></label>
+        </div>
+        <p class="mud-typography mud-typography-body2 rp-muted">@L["Billing runs ask Finance for invoices booked to this revenue account (an active revenue account of the company). Billing waits until it is set. Leave the tax code empty for lines without tax."]</p>
         <div class="rp-row-actions">
           <button type="submit" id="rp-settings-save" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
         </div>
@@ -62,6 +68,8 @@
   private SettingsDto? _settings;
   private string _weekStart = "saturday";
   private decimal _cap = 12;
+  private string _account = "";
+  private string _tax = "";
 
   private string DayText(string day) => L[char.ToUpperInvariant(day[0]) + day[1..]];
 
@@ -90,6 +98,7 @@
     {
       _settings = await Api.GetSettingsAsync(_company);
       (_weekStart, _cap) = (_settings.WeekStartsOn, _settings.DailyCapHours);
+      (_account, _tax) = (_settings.BillingRevenueAccount ?? "", _settings.BillingTaxCode ?? "");
     });
   }
 
@@ -98,7 +107,7 @@
     if (_settings is not { } s) return;
     var saved = await RunAsync(async () =>
     {
-      _settings = await Api.UpdateSettingsAsync(_company, new SettingsInput { WeekStartsOn = _weekStart, DailyCapHours = _cap, Version = s.IsDefault ? 0 : s.Version });
+      _settings = await Api.UpdateSettingsAsync(_company, new SettingsInput { WeekStartsOn = _weekStart, DailyCapHours = _cap, Version = s.IsDefault ? 0 : s.Version, BillingRevenueAccount = string.IsNullOrWhiteSpace(_account) ? null : _account.Trim(), BillingTaxCode = string.IsNullOrWhiteSpace(_tax) ? null : _tax.Trim() });
       await MudTail.ToastAsync(L["Saved."], "success");
     });
     if (saved) await LoadAsync();

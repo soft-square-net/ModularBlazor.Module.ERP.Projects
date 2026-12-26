@@ -18,17 +18,32 @@ public sealed class ProjectSettings : AggregateRoot<int>, ITenantOwned
     public decimal DailyCapHours { get; private set; }
     public int Version { get; private set; }
 
-    public static ProjectSettings Create(string companyCode, DayOfWeek weekStartsOn, decimal dailyCapHours)
+    /// <summary>The Finance revenue account the invoice lines of a billing run are booked to (Finance checks it); null until the company sets it, and billing waits for it.</summary>
+    public string? BillingRevenueAccount { get; private set; }
+
+    /// <summary>The tax code (MasterData's) on the invoice lines of a billing run; null for lines without tax.</summary>
+    public string? BillingTaxCode { get; private set; }
+
+    public static ProjectSettings Create(string companyCode, DayOfWeek weekStartsOn, decimal dailyCapHours, string? billingRevenueAccount = null, string? billingTaxCode = null)
     {
         var settings = new ProjectSettings { CompanyCode = Rules.PartyCode(companyCode) };
         settings.Apply(weekStartsOn, dailyCapHours);
+        settings.ApplyBilling(billingRevenueAccount, billingTaxCode);
         return settings;
     }
 
-    public void Change(DayOfWeek weekStartsOn, decimal dailyCapHours)
+    public void Change(DayOfWeek weekStartsOn, decimal dailyCapHours, string? billingRevenueAccount = null, string? billingTaxCode = null)
     {
         Apply(weekStartsOn, dailyCapHours);
+        ApplyBilling(billingRevenueAccount, billingTaxCode);
         Version++;
+    }
+
+    private void ApplyBilling(string? revenueAccount, string? taxCode)
+    {
+        var account = string.IsNullOrWhiteSpace(revenueAccount) ? null : Rules.Code(revenueAccount, 20);
+        var tax = string.IsNullOrWhiteSpace(taxCode) ? null : Rules.Code(taxCode, 20);
+        (BillingRevenueAccount, BillingTaxCode) = (account, tax);
     }
 
     private void Apply(DayOfWeek weekStartsOn, decimal dailyCapHours)

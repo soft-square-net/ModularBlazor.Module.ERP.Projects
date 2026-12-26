@@ -8,9 +8,11 @@ namespace ModularBlazor.Module.ERP.Projects.UseCases.Settings;
 
 /// <param name="WeekStartsOn">sunday, monday, ... saturday.</param>
 /// <param name="IsDefault">True when the company has saved none and these are the defaults.</param>
-public sealed record SettingsDto(string CompanyCode, string WeekStartsOn, decimal DailyCapHours, bool IsDefault, int Version);
+/// <param name="BillingRevenueAccount">The Finance revenue account billing runs book their invoice lines to; null until set (billing waits for it).</param>
+/// <param name="BillingTaxCode">The tax code on those invoice lines; null for none.</param>
+public sealed record SettingsDto(string CompanyCode, string WeekStartsOn, decimal DailyCapHours, bool IsDefault, int Version, string? BillingRevenueAccount, string? BillingTaxCode);
 
-public sealed record SettingsInput(string? WeekStartsOn, decimal DailyCapHours, int Version);
+public sealed record SettingsInput(string? WeekStartsOn, decimal DailyCapHours, int Version, string? BillingRevenueAccount, string? BillingTaxCode);
 
 internal static class SettingsWords
 {
@@ -30,8 +32,8 @@ public sealed class GetSettingsHandler(IReadRepository<ProjectSettings> settings
         var company = await companies.FindAsync(query.Company, ct);
         if (!company.IsSuccess) return company.As<CompanyCopy, SettingsDto>();
         return await settings.FirstOrDefaultAsync(new ProjectSettingsByCompanySpec(company.Value.Code), ct) is { } saved
-            ? new SettingsDto(saved.CompanyCode, SettingsWords.Name(saved.WeekStartsOn), saved.DailyCapHours, false, saved.Version)
-            : new SettingsDto(company.Value.Code, SettingsWords.Name(TimesheetSettings.Default.WeekStartsOn), TimesheetSettings.Default.DailyCapHours, true, 0);
+            ? new SettingsDto(saved.CompanyCode, SettingsWords.Name(saved.WeekStartsOn), saved.DailyCapHours, false, saved.Version, saved.BillingRevenueAccount, saved.BillingTaxCode)
+            : new SettingsDto(company.Value.Code, SettingsWords.Name(TimesheetSettings.Default.WeekStartsOn), TimesheetSettings.Default.DailyCapHours, true, 0, null, null);
     }
 }
 
@@ -52,15 +54,15 @@ public sealed class UpdateSettingsHandler(IRepository<ProjectSettings> settings,
         if (saved is null)
         {
             if (command.Input.Version != 0) return Result<SettingsDto>.Conflict(Stale.Message("The settings"));
-            saved = ProjectSettings.Create(company.Value.Code, day, command.Input.DailyCapHours);
+            saved = ProjectSettings.Create(company.Value.Code, day, command.Input.DailyCapHours, command.Input.BillingRevenueAccount, command.Input.BillingTaxCode);
             await settings.AddAsync(saved, ct);
         }
         else
         {
             if (saved.Version != command.Input.Version) return Result<SettingsDto>.Conflict(Stale.Message("The settings"));
-            saved.Change(day, command.Input.DailyCapHours);
+            saved.Change(day, command.Input.DailyCapHours, command.Input.BillingRevenueAccount, command.Input.BillingTaxCode);
             await settings.UpdateAsync(saved, ct);
         }
-        return new SettingsDto(saved.CompanyCode, SettingsWords.Name(saved.WeekStartsOn), saved.DailyCapHours, false, saved.Version);
+        return new SettingsDto(saved.CompanyCode, SettingsWords.Name(saved.WeekStartsOn), saved.DailyCapHours, false, saved.Version, saved.BillingRevenueAccount, saved.BillingTaxCode);
     }
 }

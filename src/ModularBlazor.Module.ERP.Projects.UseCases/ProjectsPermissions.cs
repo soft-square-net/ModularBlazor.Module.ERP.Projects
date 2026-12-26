@@ -12,6 +12,9 @@ public static class ProjectsPermissions
     public const string TimesheetsWrite = "erp-projects.timesheets.write";
     public const string TimesheetsApprove = "erp-projects.timesheets.approve";
     public const string CostsRead = "erp-projects.costs.read";
+    public const string MilestonesComplete = "erp-projects.milestones.complete";
+    public const string BillingRead = "erp-projects.billing.read";
+    public const string BillingWrite = "erp-projects.billing.write";
 
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
@@ -24,6 +27,9 @@ public static class ProjectsPermissions
         new(TimesheetsRead, "View timesheets, for the companies the user may see"),
         new(TimesheetsWrite, "Open, write, submit, reopen and delete timesheets"),
         new(TimesheetsApprove, "Approve or reject a submitted timesheet (not the person who submitted it) and send its cost entry to Finance"),
-        new(CostsRead, "View what each project cost by month: the cost of hours (from the cost rates), expense claims and supplier bills (kept apart, as it shows rates)")
+        new(CostsRead, "View what each project cost by month: the cost of hours (from the cost rates), expense claims and supplier bills (kept apart, as it shows rates)"),
+        new(MilestonesComplete, "Mark a fixed-price project's milestone done, or take it back to open (defining milestones needs the project write permission)"),
+        new(BillingRead, "View billing runs: the invoice lines, their billing rates and where Finance took each invoice"),
+        new(BillingWrite, "Make a billing run, discard one that was not sent, and send it to Finance as a draft invoice (Finance's own permission to write invoices is needed too)")
     ];
 }

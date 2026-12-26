@@ -270,15 +270,15 @@ public sealed class TimesheetTests(PostgreSqlDatabase database) : IClassFixture<
         var none = (await get.Handle(new GetSettingsQuery("HQ"), Ct)).Value;
         (none.WeekStartsOn, none.DailyCapHours, none.IsDefault).ShouldBe(("saturday", 12m, true));
 
-        var saved = await update.Handle(new UpdateSettingsCommand("HQ", new SettingsInput("monday", 8m, 0)), Ct);
+        var saved = await update.Handle(new UpdateSettingsCommand("HQ", new SettingsInput("monday", 8m, 0, null, null)), Ct);
         await context.SaveChangesAsync(Ct);
         (saved.Value.WeekStartsOn, saved.Value.DailyCapHours, saved.Value.IsDefault, saved.Value.Version).ShouldBe(("monday", 8m, false, 0));
-        (await update.Handle(new UpdateSettingsCommand("HQ", new SettingsInput("monday", 6m, 5)), Ct)).Status.ShouldBe(Ardalis.Result.ResultStatus.Conflict); // stale
+        (await update.Handle(new UpdateSettingsCommand("HQ", new SettingsInput("monday", 6m, 5, null, null)), Ct)).Status.ShouldBe(Ardalis.Result.ResultStatus.Conflict); // stale
 
         var week = await DraftAsync(context); // Monday's sheet now starts on 2027-03-01 under the new rule
         week.WeekStart.ShouldBe(new DateOnly(2027, 3, 1));
         var reload = (await get.Handle(new GetSettingsQuery("HQ"), Ct)).Value;
-        (await update.Handle(new UpdateSettingsCommand("HQ", new SettingsInput("sunday", 6m, reload.Version)), Ct)).Status.ShouldBe(Ardalis.Result.ResultStatus.Conflict);
-        (await update.Handle(new UpdateSettingsCommand("HQ", new SettingsInput("monday", 6m, reload.Version)), Ct)).IsSuccess.ShouldBeTrue();
+        (await update.Handle(new UpdateSettingsCommand("HQ", new SettingsInput("sunday", 6m, reload.Version, null, null)), Ct)).Status.ShouldBe(Ardalis.Result.ResultStatus.Conflict);
+        (await update.Handle(new UpdateSettingsCommand("HQ", new SettingsInput("monday", 6m, reload.Version, null, null)), Ct)).IsSuccess.ShouldBeTrue();
     }
 }

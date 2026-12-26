@@ -19,6 +19,7 @@ public static class InfrastructureServiceExtensions
         services.AddIntegrationEvents<ProjectsDbContext>(o => o.Source = "erp-projects");
         services.AddHttpContextAccessor();
         services.AddHttpClient<ICompanyLookup, MasterDataCompanyLookup>();
+        services.AddHttpClient<IInvoiceDrafts, FinanceInvoiceDrafts>();
         return services;
     }
 }

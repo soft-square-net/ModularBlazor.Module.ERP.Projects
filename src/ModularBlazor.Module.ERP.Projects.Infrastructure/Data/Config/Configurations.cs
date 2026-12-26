@@ -1,10 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ModularBlazor.Module.ERP.Projects.Core;
+using ModularBlazor.Module.ERP.Projects.Core.BillingAggregate;
 using ModularBlazor.Module.ERP.Projects.Core.CostAggregate;
 using ModularBlazor.Module.ERP.Projects.Core.EmployeeAggregate;
 using ModularBlazor.Module.ERP.Projects.Core.PartyAggregate;
 using ModularBlazor.Module.ERP.Projects.Core.CompanyAggregate;
+using ModularBlazor.Module.ERP.Projects.Core.MilestoneAggregate;
 using ModularBlazor.Module.ERP.Projects.Core.ProjectAggregate;
 using ModularBlazor.Module.ERP.Projects.Core.RateAggregate;
 using ModularBlazor.Module.ERP.Projects.Core.SettingsAggregate;
@@ -130,6 +132,8 @@ public sealed class ProjectSettingsConfiguration : IEntityTypeConfiguration<Proj
         settings.Property(s => s.CompanyCode).HasMaxLength(Rules.CompanyCodeMaxLength);
         settings.Property(s => s.WeekStartsOn).HasConversion<string>().HasMaxLength(20);
         settings.Property(s => s.DailyCapHours).HasPrecision(5, 2);
+        settings.Property(s => s.BillingRevenueAccount).HasMaxLength(20);
+        settings.Property(s => s.BillingTaxCode).HasMaxLength(20);
         settings.Property(s => s.Version).IsConcurrencyToken();
         settings.HasIndex(s => new { s.TenantId, s.CompanyCode }).IsUnique();
     }
@@ -171,5 +175,79 @@ public sealed class TimesheetConfiguration : IEntityTypeConfiguration<Timesheet>
             line.HasIndex("TimesheetId", nameof(TimesheetLine.LineNumber)).IsUnique();
         });
         sheet.Navigation(t => t.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+public sealed class MilestoneConfiguration : IEntityTypeConfiguration<Milestone>
+{
+    public void Configure(EntityTypeBuilder<Milestone> milestone)
+    {
+        milestone.ToTable("milestones");
+        milestone.Property(m => m.CompanyCode).HasMaxLength(Rules.CompanyCodeMaxLength);
+        milestone.Property(m => m.ProjectCode).HasMaxLength(Rules.CodeMaxLength);
+        milestone.Property(m => m.NameEn).HasMaxLength(Rules.NameMaxLength);
+        milestone.Property(m => m.NameAr).HasMaxLength(Rules.NameMaxLength);
+        milestone.Property(m => m.Amount).HasPrecision(18, 2);
+        milestone.Property(m => m.Status).HasConversion<string>().HasMaxLength(20);
+        milestone.Property(m => m.DoneBy).HasMaxLength(100);
+        milestone.Property(m => m.CreatedBy).HasMaxLength(100);
+        milestone.Property(m => m.Version).IsConcurrencyToken();
+        milestone.HasIndex(m => new { m.TenantId, m.CompanyCode, m.ProjectCode, m.Number }).IsUnique();
+    }
+}
+
+public sealed class BillingRunConfiguration : IEntityTypeConfiguration<BillingRun>
+{
+    public void Configure(EntityTypeBuilder<BillingRun> run)
+    {
+        run.ToTable("billing_runs");
+        run.Property(r => r.CompanyCode).HasMaxLength(Rules.CompanyCodeMaxLength);
+        run.Property(r => r.ProjectCode).HasMaxLength(Rules.CodeMaxLength);
+        run.Property(r => r.CustomerCode).HasMaxLength(Rules.PartyCodeMaxLength);
+        run.Property(r => r.Status).HasConversion<string>().HasMaxLength(20);
+        run.Property(r => r.Reference).HasMaxLength(100);
+        run.Property(r => r.Net).HasPrecision(18, 2);
+        run.Property(r => r.InvoiceNumber).HasMaxLength(50);
+        run.Property(r => r.InvoicedNet).HasPrecision(18, 2);
+        run.Property(r => r.CreditedNet).HasPrecision(18, 2);
+        run.Property(r => r.CreatedBy).HasMaxLength(100);
+        run.Property(r => r.SentBy).HasMaxLength(100);
+        run.Property(r => r.ReleasedReason).HasMaxLength(Rules.ReasonMaxLength);
+        run.Property(r => r.Version).IsConcurrencyToken();
+        run.HasIndex(r => new { r.TenantId, r.CompanyCode, r.Number }).IsUnique();
+        run.HasIndex(r => new { r.TenantId, r.CompanyCode, r.Reference }).IsUnique();
+        run.HasIndex(r => new { r.TenantId, r.CompanyCode, r.ProjectCode });
+        run.OwnsMany(r => r.Lines, line =>
+        {
+            line.ToTable("billing_run_lines");
+            line.WithOwner().HasForeignKey("RunId");
+            line.HasKey(l => l.Id);
+            line.Property(l => l.Description).HasMaxLength(BillingRun.DescriptionMaxLength);
+            line.Property(l => l.Quantity).HasPrecision(18, 4);
+            line.Property(l => l.UnitPrice).HasPrecision(18, 2);
+            line.Property(l => l.Net).HasPrecision(18, 2);
+            line.HasIndex("RunId", nameof(BillingRunLine.LineNumber)).IsUnique();
+        });
+        run.Navigation(r => r.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+        run.OwnsMany(r => r.Credits, credit =>
+        {
+            credit.ToTable("billing_run_credits");
+            credit.WithOwner().HasForeignKey("RunId");
+            credit.HasKey(c => c.Id);
+            credit.Property(c => c.Number).HasMaxLength(50);
+            credit.Property(c => c.Net).HasPrecision(18, 2);
+            credit.HasIndex("RunId", nameof(BillingRunCredit.Number)).IsUnique();
+        });
+        run.Navigation(r => r.Credits).UsePropertyAccessMode(PropertyAccessMode.Field);
+        run.OwnsMany(r => r.Items, item =>
+        {
+            item.ToTable("billing_run_items");
+            item.WithOwner().HasForeignKey("RunId");
+            item.HasKey(i => i.Id);
+            item.Property(i => i.Source).HasMaxLength(20);
+            // One mark per source, across the table: ids come from one table per source, so a source is billed once while its run is not released.
+            item.HasIndex(nameof(BillingRunItem.Source), nameof(BillingRunItem.SourceId)).IsUnique();
+        });
+        run.Navigation(r => r.Items).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

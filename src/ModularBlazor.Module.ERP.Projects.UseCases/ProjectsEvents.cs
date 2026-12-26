@@ -18,6 +18,12 @@ public static class ProjectsEvents
     /// <summary>Finance's posted bills and debit notes, with what each cost the projects they name.</summary>
     public const string PurchasePosted = "erp-finance.purchase-posted.v1";
 
+    /// <summary>Finance's posted invoices and credit notes; a billing run finds its invoice by the reference it gave the draft.</summary>
+    public const string SalesPosted = "erp-finance.sales-posted.v1";
+
+    /// <summary>A draft invoice with a reference was deleted in Finance, which frees the billing run's lines.</summary>
+    public const string SalesDraftRemoved = "erp-finance.sales-draft-removed.v1";
+
     /// <summary>Published to Finance (the cost entry of an approved timesheet); Finance answers with the two events after it.</summary>
     public const string PostingRequested = "erp-projects.posting-requested.v1";
 
@@ -26,5 +32,5 @@ public static class ProjectsEvents
     public const string PostingRejected = "erp-finance.posting-rejected.v1";
 
     /// <summary>The patterns this module handles (the manifest's <c>Subscriptions</c>).</summary>
-    public static IReadOnlyList<string> Subscriptions { get; } = [CompanyChanged, PartyChanged, EmployeeChanged, EntryPosted, PostingRejected, ClaimPosted, PurchasePosted];
+    public static IReadOnlyList<string> Subscriptions { get; } = [CompanyChanged, PartyChanged, EmployeeChanged, EntryPosted, PostingRejected, ClaimPosted, PurchasePosted, SalesPosted, SalesDraftRemoved];
 }

@@ -1,0 +1,257 @@
+@page "/erp-projects/billing"
+@inherits ProjectsPageBase
+@using System.Globalization
+@using System.Net.Http.Json
+
+@* Billing: runs that turn approved billable hours (at the billing rates), booked costs and done milestones into a draft invoice in Finance. A MudTail data table for the runs; plain markup for the new-run form and the run's card. *@
+
+<PageHeader Title="@L["Billing"]" />
+
+<div class="mud-container rp-page">
+  <header class="rp-header">
+    <form class="rp-toolbar" id="rp-filter" @onsubmit="LoadAsync" @onsubmit:preventDefault>
+      <label class="rp-field">@L["Company"]
+        <select id="rp-company" class="mud-input-slot" value="@_company" @onchange="ChooseCompanyAsync" disabled="@Busy">
+          @foreach (var c in _companies)
+          {
+            <option value="@c.Code">@($"{c.Code} - {Name(c.NameEn, c.NameAr)}")</option>
+          }
+        </select>
+      </label>
+      <label class="rp-field">@L["Project code"]<input id="rp-f-project" class="mud-input-slot" dir="ltr" maxlength="20" @bind="_projectFilter" /></label>
+      <label class="rp-field">@L["Status"]
+        <select id="rp-f-status" class="mud-input-slot" @bind="_statusFilter">
+          <option value="">@L["All"]</option>
+          @foreach (var s in Statuses)
+          {
+            <option value="@s">@StatusText(s)</option>
+          }
+        </select>
+      </label>
+      <button type="submit" id="rp-f-go" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" disabled="@(Busy || _company.Length == 0)">@L["Show"]</button>
+      <button type="button" id="rp-new" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="NewRun" disabled="@(Busy || _company.Length == 0)">@L["New billing run"]</button>
+    </form>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 rp-error" role="alert">@Error</p>
+  }
+
+  <section class="mud-paper mud-elevation-2 rp-card" id="rp-runs-card">
+    <MudTailDataTable @ref="_table" Columns="Columns" OnRowClick="OpenAsync" EmptyText="@L["No billing runs."]" />
+  </section>
+
+  @if (_form is { } f)
+  {
+    <section class="mud-paper mud-elevation-2 rp-card" id="rp-run-form-card">
+      <h2 class="mud-typography mud-typography-h6">@L["New billing run"]</h2>
+      <form id="rp-run-form" @onsubmit="MakeAsync" @onsubmit:preventDefault>
+        <div class="rp-form">
+          <label class="rp-field">@L["Project code"]<input id="rp-r-project" class="mud-input-slot" dir="ltr" maxlength="20" required @bind="f.ProjectCode" /></label>
+          <label class="rp-field">@L["From"]<input id="rp-r-from" type="date" class="mud-input-slot" dir="ltr" @bind="f.From" /></label>
+          <label class="rp-field">@L["To"]<input id="rp-r-to" type="date" class="mud-input-slot" dir="ltr" @bind="f.To" /></label>
+          <label class="rp-field">@L["Invoice date"]<input id="rp-r-date" type="date" class="mud-input-slot" dir="ltr" required @bind="f.InvoiceDate" /></label>
+          <label class="rp-field rp-check"><input id="rp-r-costs" type="checkbox" @bind="f.IncludeCosts" /> @L["Bill the booked expense claims and supplier bills of the period, at cost"]</label>
+        </div>
+        <p class="mud-typography mud-typography-body2 rp-muted">@L["Time and materials: the approved billable hours worked in the period, at each person's billing rate. Fixed price: the milestones that are done (the period is not used). What an earlier run took is left out."]</p>
+        <div class="rp-row-actions">
+          <button type="submit" id="rp-r-make" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Make the run"]</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _form = null">@L["Cancel"]</button>
+        </div>
+      </form>
+    </section>
+  }
+
+  @if (_run is { } r)
+  {
+    <section class="mud-paper mud-elevation-2 rp-card" id="rp-run-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Billing run {0}", r.Number] - @r.ProjectCode - <span id="rp-run-status">@StatusText(r.Status)</span></h2>
+      <dl class="rp-facts">
+        <div><dt>@L["Customer"]</dt><dd id="rp-run-customer">@r.CustomerCode</dd></div>
+        <div><dt>@L["Period"]</dt><dd><bdi dir="ltr" id="rp-run-period">@(r.PeriodFrom is { } a && r.PeriodTo is { } b ? $"{a:yyyy-MM-dd} - {b:yyyy-MM-dd}" : "-")</bdi></dd></div>
+        <div><dt>@L["Invoice date"]</dt><dd><bdi dir="ltr">@r.InvoiceDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</bdi></dd></div>
+        <div><dt>@L["Total before tax"]</dt><dd><bdi dir="ltr" id="rp-run-net">@Money(r.Net)</bdi></dd></div>
+        <div><dt>@L["Reference"]</dt><dd><bdi dir="ltr" id="rp-run-reference">@r.Reference</bdi></dd></div>
+        @if (r.FinanceDocumentId is not null) { <div><dt>@L["Draft invoice in Finance"]</dt><dd><bdi dir="ltr" id="rp-run-draft">@r.FinanceDocumentId</bdi></dd></div> }
+        @if (r.InvoiceNumber is not null) { <div><dt>@L["Invoice"]</dt><dd><bdi dir="ltr" id="rp-run-invoice">@r.InvoiceNumber</bdi></dd></div> }
+        @if (r.CreditedNet > 0) { <div><dt>@L["Credited"]</dt><dd><bdi dir="ltr" id="rp-run-credited">@Money(r.CreditedNet)</bdi></dd></div> }
+        @if (r.ReleasedReason is { } why) { <div><dt>@L["Freed because"]</dt><dd id="rp-run-reason">@why</dd></div> }
+        <div><dt>@L["Written by"]</dt><dd>@(r.CreatedBy ?? "-")</dd></div>
+      </dl>
+      <div class="rp-scroll">
+        <table class="rp-table" id="rp-run-lines">
+          <thead><tr><th>#</th><th>@L["Description"]</th><th class="rp-num">@L["Quantity"]</th><th class="rp-num">@L["Price"]</th><th class="rp-num">@L["Amount"]</th></tr></thead>
+          <tbody>
+            @foreach (var l in r.Lines)
+            {
+              <tr>
+                <td>@l.LineNumber</td>
+                <td>@l.Description</td>
+                <td class="rp-num"><bdi dir="ltr">@Qty(l.Quantity)</bdi></td>
+                <td class="rp-num"><bdi dir="ltr">@Money(l.UnitPrice)</bdi></td>
+                <td class="rp-num"><bdi dir="ltr">@Money(l.Net)</bdi></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (r.Credits.Count > 0)
+      {
+        <p class="mud-typography mud-typography-body2 rp-muted" id="rp-run-credits">@L["Credit notes"]: @string.Join(", ", r.Credits.Select(c => $"{c.Number} ({Money(c.Net)})"))</p>
+      }
+      @if (r.Status == "draft")
+      {
+        <p class="mud-typography mud-typography-body2 rp-muted">@L["Sending asks Finance for a draft invoice as you: you need Finance's permission to write customer invoices. The invoice is approved and posted in Finance."]</p>
+        <div class="rp-row-actions">
+          <button type="button" id="rp-run-send" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy" @onclick="SendAsync">@L["Send to Finance"]</button>
+          <button type="button" id="rp-run-discard" class="mud-button-root mud-button-outlined mud-button-error mud-button-medium" disabled="@Busy" @onclick="DiscardAsync">@L["Discard"]</button>
+        </div>
+      }
+      else if (r.Status == "drafted")
+      {
+        <p class="mud-typography mud-typography-body2 rp-muted">@L["The draft invoice is in Finance. Delete the draft there to free these lines, or approve and post it."]</p>
+      }
+    </section>
+  }
+</div>
+
+@code {
+  private static readonly string[] Statuses = ["draft", "drafted", "invoiced", "released"];
+
+  private sealed record Company(string Code, string NameEn, string NameAr);
+
+  private sealed class RunForm
+  {
+    public string ProjectCode { get; set; } = "";
+    public DateOnly? From { get; set; }
+    public DateOnly? To { get; set; }
+    public DateOnly InvoiceDate { get; set; } = DateOnly.FromDateTime(DateTime.UtcNow);
+    public bool IncludeCosts { get; set; } = true;
+  }
+
+  /// <summary>A run to open at once (a link to it: <c>?run=3</c>).</summary>
+  [SupplyParameterFromQuery(Name = "run")] public int? RunNumber { get; set; }
+
+  private List<Company> _companies = [];
+  private string _company = "";
+  private string _projectFilter = "";
+  private string _statusFilter = "";
+  private RunForm? _form;
+  private BillingRunDto? _run;
+  private MudTailDataTable? _table;
+  private List<object>? _rows;
+
+  private IReadOnlyList<object> Columns =>
+  [
+    new { key = "number", title = "#", width = "80px" },
+    new { key = "project", title = L["Project"].Value },
+    new { key = "period", title = L["Period"].Value, width = "220px" },
+    new { key = "date", title = L["Invoice date"].Value, width = "130px" },
+    new { key = "net", title = L["Total before tax"].Value, width = "150px" },
+    new { key = "invoice", title = L["Invoice"].Value, width = "170px" },
+    new { key = "status", title = L["Status"].Value, width = "120px" },
+  ];
+
+  private string StatusText(string status) => status switch
+  {
+    "drafted" => L["Draft in Finance"].Value,
+    "invoiced" => L["Invoiced"].Value,
+    "released" => L["Freed"].Value,
+    _ => L["Draft"].Value
+  };
+
+  private static string Money(decimal amount) => amount.ToString("N2", CultureInfo.InvariantCulture);
+
+  private static string Qty(decimal amount) => amount.ToString("0.####", CultureInfo.InvariantCulture);
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender)
+    {
+      await RunAsync(async () =>
+      {
+        _companies = await HttpClients.CreateClient(HttpClientNames.WebApi).GetFromJsonAsync<List<Company>>("api/erp-masterdata/companies") ?? [];
+        _company = _companies.FirstOrDefault()?.Code ?? "";
+      });
+      await LoadAsync();
+      if (RunNumber is { } number) await OpenAsync(number.ToString(CultureInfo.InvariantCulture));
+    }
+    if (_rows is { } rows && _table is not null)
+    {
+      _rows = null;
+      await _table.SetDataAsync(rows);
+    }
+  }
+
+  private async Task ChooseCompanyAsync(ChangeEventArgs e)
+  {
+    _company = e.Value?.ToString() ?? "";
+    (_run, _form) = (null, null);
+    await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    if (_company.Length == 0) return;
+    await RunAsync(async () =>
+    {
+      var list = await Api.ListBillingRunsAsync(_company, string.IsNullOrWhiteSpace(_projectFilter) ? null : _projectFilter.Trim(), string.IsNullOrEmpty(_statusFilter) ? null : _statusFilter);
+      _rows = [.. list.Select(r => (object)new
+      {
+        id = r.Number.ToString(CultureInfo.InvariantCulture), number = r.Number,
+        project = r.ProjectNameEn is null ? r.ProjectCode : $"{r.ProjectCode} - {Name(r.ProjectNameEn, r.ProjectNameAr ?? "")}",
+        period = r.PeriodFrom is { } a && r.PeriodTo is { } b ? $"{a:yyyy-MM-dd} - {b:yyyy-MM-dd}" : "-",
+        date = r.InvoiceDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), net = Money(r.Net), invoice = r.InvoiceNumber ?? "-", status = StatusText(r.Status),
+      })];
+    });
+  }
+
+  private void NewRun()
+  {
+    _run = null;
+    _form = new RunForm { ProjectCode = _projectFilter.Trim().ToUpperInvariant() };
+  }
+
+  private async Task OpenAsync(string id)
+  {
+    if (!int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var number)) return;
+    _form = null;
+    await RunAsync(async () => _run = await Api.GetBillingRunAsync(_company, number));
+  }
+
+  private async Task MakeAsync()
+  {
+    if (_form is not { } f) return;
+    var made = await RunAsync(async () =>
+    {
+      _run = await Api.CreateBillingRunAsync(_company, new BillingRunInput { ProjectCode = f.ProjectCode, From = f.From, To = f.To, IncludeCosts = f.IncludeCosts, InvoiceDate = f.InvoiceDate });
+      _form = null;
+      await MudTail.ToastAsync(L["Billing run {0} made.", _run.Number], "success");
+    });
+    if (made) await LoadAsync();
+  }
+
+  private async Task SendAsync()
+  {
+    if (_run is not { } r) return;
+    var sent = await RunAsync(async () =>
+    {
+      _run = await Api.SendBillingRunAsync(_company, r.Number, new VersionRequest { Version = r.Version });
+      await MudTail.ToastAsync(L["The draft invoice was made in Finance."], "success");
+    });
+    if (sent) await LoadAsync();
+  }
+
+  private async Task DiscardAsync()
+  {
+    if (_run is not { } r) return;
+    var gone = await RunAsync(async () =>
+    {
+      await Api.DiscardBillingRunAsync(_company, r.Number, r.Version);
+      _run = null;
+      await MudTail.ToastAsync(L["The run was discarded; its lines are free."], "success");
+    });
+    if (gone) await LoadAsync();
+  }
+}
