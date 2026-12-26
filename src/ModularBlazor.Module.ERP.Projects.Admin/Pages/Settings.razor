@@ -1,0 +1,106 @@
+@page "/erp-projects/settings"
+@inherits ProjectsPageBase
+@using System.Globalization
+@using System.Net.Http.Json
+
+@* Settings: a company's timesheet rules, the day a week starts on and the most hours one person books in a day. Plain markup for the form (MudTail has no form components yet). *@
+
+<PageHeader Title="@L["Settings"]" />
+
+<div class="mud-container rp-page">
+  <header class="rp-header">
+    <div class="rp-toolbar">
+      <label class="rp-field">@L["Company"]
+        <select id="rp-company" class="mud-input-slot" value="@_company" @onchange="ChooseCompanyAsync" disabled="@Busy">
+          @foreach (var c in _companies)
+          {
+            <option value="@c.Code">@($"{c.Code} - {Name(c.NameEn, c.NameAr)}")</option>
+          }
+        </select>
+      </label>
+    </div>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 rp-error" role="alert">@Error</p>
+  }
+
+  @if (_settings is { } s)
+  {
+    <section class="mud-paper mud-elevation-2 rp-card" id="rp-settings-card">
+      <h2 class="mud-typography mud-typography-h6">@L["Timesheets"]</h2>
+      @if (s.IsDefault) { <p class="rp-muted" id="rp-settings-default">@L["This company has not saved settings: the defaults apply."]</p> }
+      <form id="rp-settings-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+        <div class="rp-form">
+          <label class="rp-field">@L["The week starts on"]
+            <select id="rp-week-start" class="mud-input-slot" @bind="_weekStart">
+              @foreach (var day in Days)
+              {
+                <option value="@day">@DayText(day)</option>
+              }
+            </select>
+          </label>
+          <label class="rp-field">@L["Most hours in a day"]<input id="rp-daily-cap" type="number" step="0.25" min="0.25" max="24" class="mud-input-slot" dir="ltr" required @bind="_cap" /></label>
+        </div>
+        <p class="mud-typography mud-typography-body2 rp-muted">@L["The day the week starts on cannot change once the company has timesheets."]</p>
+        <div class="rp-row-actions">
+          <button type="submit" id="rp-settings-save" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
+        </div>
+      </form>
+    </section>
+  }
+</div>
+
+@code {
+  private sealed record Company(string Code, string NameEn, string NameAr);
+
+  private static readonly string[] Days = ["saturday", "sunday", "monday", "tuesday", "wednesday", "thursday", "friday"];
+
+  private List<Company> _companies = [];
+  private string _company = "";
+  private SettingsDto? _settings;
+  private string _weekStart = "saturday";
+  private decimal _cap = 12;
+
+  private string DayText(string day) => L[char.ToUpperInvariant(day[0]) + day[1..]];
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    await RunAsync(async () =>
+    {
+      _companies = await HttpClients.CreateClient(HttpClientNames.WebApi).GetFromJsonAsync<List<Company>>("api/erp-masterdata/companies") ?? [];
+      _company = _companies.FirstOrDefault()?.Code ?? "";
+    });
+    await LoadAsync();
+  }
+
+  private async Task ChooseCompanyAsync(ChangeEventArgs e)
+  {
+    _company = e.Value?.ToString() ?? "";
+    await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    _settings = null;
+    if (_company.Length == 0) return;
+    await RunAsync(async () =>
+    {
+      _settings = await Api.GetSettingsAsync(_company);
+      (_weekStart, _cap) = (_settings.WeekStartsOn, _settings.DailyCapHours);
+    });
+  }
+
+  private async Task SaveAsync()
+  {
+    if (_settings is not { } s) return;
+    var saved = await RunAsync(async () =>
+    {
+      _settings = await Api.UpdateSettingsAsync(_company, new SettingsInput { WeekStartsOn = _weekStart, DailyCapHours = _cap, Version = s.IsDefault ? 0 : s.Version });
+      await MudTail.ToastAsync(L["Saved."], "success");
+    });
+    if (saved) await LoadAsync();
+  }
+}

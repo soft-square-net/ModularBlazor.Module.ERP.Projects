@@ -293,3 +293,10 @@ public sealed class ProjectsSpec : Specification<Project>
         Query.Include(p => p.Tasks).OrderBy(p => p.Code).AsNoTracking();
     }
 }
+
+/// <summary>The company's projects with these codes, with their tasks (to check the lines of a timesheet).</summary>
+public sealed class ProjectsByCodesSpec : Specification<Project>
+{
+    public ProjectsByCodesSpec(string company, IReadOnlyCollection<string> codes) =>
+        Query.Where(p => p.CompanyCode == company && codes.Contains(p.Code)).Include(p => p.Tasks).AsNoTracking();
+}

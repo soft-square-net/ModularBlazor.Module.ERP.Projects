@@ -342,6 +342,140 @@ namespace ModularBlazor.Module.ERP.Projects.Infrastructure.Data.Migrations.Oracl
                     b.ToTable("erp_projects_rates", (string)null);
                 });
 
+            modelBuilder.Entity("ModularBlazor.Module.ERP.Projects.Core.SettingsAggregate.ProjectSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)");
+
+                    OraclePropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CompanyCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)");
+
+                    b.Property<decimal>("DailyCapHours")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("DECIMAL(5,2)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("NVARCHAR2(64)");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<string>("WeekStartsOn")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "CompanyCode")
+                        .IsUnique();
+
+                    b.ToTable("erp_projects_project_settings", (string)null);
+                });
+
+            modelBuilder.Entity("ModularBlazor.Module.ERP.Projects.Core.TimesheetAggregate.Timesheet", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("NUMBER(10)");
+
+                    OraclePropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CompanyCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("NVARCHAR2(100)");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("DecidedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("NVARCHAR2(100)");
+
+                    b.Property<string>("EmployeeNumber")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("NVARCHAR2(30)");
+
+                    b.Property<int>("LedgerAttempt")
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<string>("LedgerCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("NVARCHAR2(50)");
+
+                    b.Property<string>("LedgerEntry")
+                        .HasMaxLength(50)
+                        .HasColumnType("NVARCHAR2(50)");
+
+                    b.Property<string>("LedgerReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("NVARCHAR2(500)");
+
+                    b.Property<string>("LedgerStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)");
+
+                    b.Property<string>("RejectedReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("NVARCHAR2(500)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("NVARCHAR2(20)");
+
+                    b.Property<DateTimeOffset?>("SubmittedAt")
+                        .HasColumnType("TIMESTAMP(7) WITH TIME ZONE");
+
+                    b.Property<string>("SubmittedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("NVARCHAR2(100)");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("NVARCHAR2(64)");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("NUMBER(10)");
+
+                    b.Property<string>("WeekStart")
+                        .IsRequired()
+                        .HasColumnType("NVARCHAR2(10)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("TenantId", "CompanyCode", "Status");
+
+                    b.HasIndex("TenantId", "CompanyCode", "EmployeeNumber", "WeekStart")
+                        .IsUnique();
+
+                    b.ToTable("erp_projects_timesheets", (string)null);
+                });
+
             modelBuilder.Entity("soft.square.net.WebApi.Data.Messaging.InboxMessage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -454,6 +588,67 @@ namespace ModularBlazor.Module.ERP.Projects.Infrastructure.Data.Migrations.Oracl
                         });
 
                     b.Navigation("Tasks");
+                });
+
+            modelBuilder.Entity("ModularBlazor.Module.ERP.Projects.Core.TimesheetAggregate.Timesheet", b =>
+                {
+                    b.OwnsMany("ModularBlazor.Module.ERP.Projects.Core.TimesheetAggregate.TimesheetLine", "Lines", b1 =>
+                        {
+                            b1.Property<int>("Id")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("NUMBER(10)");
+
+                            OraclePropertyBuilderExtensions.UseIdentityColumn(b1.Property<int>("Id"));
+
+                            b1.Property<bool>("Billable")
+                                .HasColumnType("BOOLEAN");
+
+                            b1.Property<decimal?>("Cost")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("DECIMAL(18,2)");
+
+                            b1.Property<decimal?>("CostRate")
+                                .HasPrecision(18, 2)
+                                .HasColumnType("DECIMAL(18,2)");
+
+                            b1.Property<string>("Date")
+                                .IsRequired()
+                                .HasColumnType("NVARCHAR2(10)");
+
+                            b1.Property<decimal>("Hours")
+                                .HasPrecision(5, 2)
+                                .HasColumnType("DECIMAL(5,2)");
+
+                            b1.Property<int>("LineNumber")
+                                .HasColumnType("NUMBER(10)");
+
+                            b1.Property<string>("Note")
+                                .HasMaxLength(300)
+                                .HasColumnType("NVARCHAR2(300)");
+
+                            b1.Property<string>("ProjectCode")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("NVARCHAR2(20)");
+
+                            b1.Property<int>("TaskNumber")
+                                .HasColumnType("NUMBER(10)");
+
+                            b1.Property<int>("TimesheetId")
+                                .HasColumnType("NUMBER(10)");
+
+                            b1.HasKey("Id");
+
+                            b1.HasIndex("TimesheetId", "LineNumber")
+                                .IsUnique();
+
+                            b1.ToTable("timesheet_lines", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("TimesheetId");
+                        });
+
+                    b.Navigation("Lines");
                 });
 #pragma warning restore 612, 618
         }

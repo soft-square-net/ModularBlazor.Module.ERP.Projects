@@ -23,6 +23,8 @@ public static class ServiceConfigs
         services.AddIntegrationHandler<CompanyChangedHandler>(ProjectsEvents.CompanyChanged);
         services.AddIntegrationHandler<PartyChangedHandler>(ProjectsEvents.PartyChanged);
         services.AddIntegrationHandler<EmployeeChangedHandler>(ProjectsEvents.EmployeeChanged);
+        services.AddIntegrationHandler<UseCases.Timesheets.EntryPostedHandler>(ProjectsEvents.EntryPosted);
+        services.AddIntegrationHandler<UseCases.Timesheets.PostingRejectedHandler>(ProjectsEvents.PostingRejected);
 
         services.AddMediatorSourceGen();
         return services;

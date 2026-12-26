@@ -6,6 +6,8 @@ using ModularBlazor.Module.ERP.Projects.Core.PartyAggregate;
 using ModularBlazor.Module.ERP.Projects.Core.CompanyAggregate;
 using ModularBlazor.Module.ERP.Projects.Core.ProjectAggregate;
 using ModularBlazor.Module.ERP.Projects.Core.RateAggregate;
+using ModularBlazor.Module.ERP.Projects.Core.SettingsAggregate;
+using ModularBlazor.Module.ERP.Projects.Core.TimesheetAggregate;
 
 namespace ModularBlazor.Module.ERP.Projects.Infrastructure.Data.Config;
 
@@ -101,5 +103,57 @@ public sealed class RateConfiguration : IEntityTypeConfiguration<Rate>
         rate.Property(r => r.CreatedBy).HasMaxLength(100);
         rate.Property(r => r.Version).IsConcurrencyToken();
         rate.HasIndex(r => new { r.TenantId, r.CompanyCode, r.EmployeeNumber, r.ProjectCode, r.EffectiveFrom }).IsUnique();
+    }
+}
+
+public sealed class ProjectSettingsConfiguration : IEntityTypeConfiguration<ProjectSettings>
+{
+    public void Configure(EntityTypeBuilder<ProjectSettings> settings)
+    {
+        settings.ToTable("project_settings");
+        settings.Property(s => s.CompanyCode).HasMaxLength(Rules.CompanyCodeMaxLength);
+        settings.Property(s => s.WeekStartsOn).HasConversion<string>().HasMaxLength(20);
+        settings.Property(s => s.DailyCapHours).HasPrecision(5, 2);
+        settings.Property(s => s.Version).IsConcurrencyToken();
+        settings.HasIndex(s => new { s.TenantId, s.CompanyCode }).IsUnique();
+    }
+}
+
+public sealed class TimesheetConfiguration : IEntityTypeConfiguration<Timesheet>
+{
+    public void Configure(EntityTypeBuilder<Timesheet> sheet)
+    {
+        sheet.ToTable("timesheets");
+        sheet.Property(t => t.CompanyCode).HasMaxLength(Rules.CompanyCodeMaxLength);
+        sheet.Property(t => t.EmployeeNumber).HasMaxLength(Rules.PartyCodeMaxLength);
+        sheet.Property(t => t.Status).HasConversion<string>().HasMaxLength(20);
+        sheet.Property(t => t.LedgerStatus).HasConversion<string>().HasMaxLength(20);
+        sheet.Property(t => t.CreatedBy).HasMaxLength(100);
+        sheet.Property(t => t.SubmittedBy).HasMaxLength(100);
+        sheet.Property(t => t.DecidedBy).HasMaxLength(100);
+        sheet.Property(t => t.RejectedReason).HasMaxLength(Rules.ReasonMaxLength);
+        sheet.Property(t => t.LedgerEntry).HasMaxLength(50);
+        sheet.Property(t => t.LedgerCode).HasMaxLength(50);
+        sheet.Property(t => t.LedgerReason).HasMaxLength(500);
+        sheet.Property(t => t.Version).IsConcurrencyToken();
+        sheet.Ignore(t => t.WeekEnd);
+        sheet.Ignore(t => t.TotalHours);
+        sheet.Ignore(t => t.TotalCost);
+        sheet.Ignore(t => t.LedgerDate);
+        sheet.HasIndex(t => new { t.TenantId, t.CompanyCode, t.EmployeeNumber, t.WeekStart }).IsUnique();
+        sheet.HasIndex(t => new { t.TenantId, t.CompanyCode, t.Status });
+        sheet.OwnsMany(t => t.Lines, line =>
+        {
+            line.ToTable("timesheet_lines");
+            line.WithOwner().HasForeignKey("TimesheetId");
+            line.HasKey(l => l.Id);
+            line.Property(l => l.ProjectCode).HasMaxLength(Rules.CodeMaxLength);
+            line.Property(l => l.Hours).HasPrecision(5, 2);
+            line.Property(l => l.Note).HasMaxLength(Rules.NoteMaxLength);
+            line.Property(l => l.CostRate).HasPrecision(18, 2);
+            line.Property(l => l.Cost).HasPrecision(18, 2);
+            line.HasIndex("TimesheetId", nameof(TimesheetLine.LineNumber)).IsUnique();
+        });
+        sheet.Navigation(t => t.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

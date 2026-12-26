@@ -7,6 +7,10 @@ public static class ProjectsPermissions
     public const string ProjectsWrite = "erp-projects.projects.write";
     public const string RatesRead = "erp-projects.rates.read";
     public const string RatesWrite = "erp-projects.rates.write";
+    public const string SettingsWrite = "erp-projects.settings.write";
+    public const string TimesheetsRead = "erp-projects.timesheets.read";
+    public const string TimesheetsWrite = "erp-projects.timesheets.write";
+    public const string TimesheetsApprove = "erp-projects.timesheets.approve";
 
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
@@ -14,6 +18,10 @@ public static class ProjectsPermissions
         new(ProjectsRead, "View projects and their tasks, for the companies the user may see"),
         new(ProjectsWrite, "Make, change, start, hold, complete, cancel and delete projects, and add, change and switch off their tasks"),
         new(RatesRead, "View the cost and billing rates of people (kept apart from viewing projects, as a cost rate is sensitive)"),
-        new(RatesWrite, "Add, change and delete the cost and billing rates of people")
+        new(RatesWrite, "Add, change and delete the cost and billing rates of people"),
+        new(SettingsWrite, "Change a company's timesheet settings: the day the week starts on and the daily cap of hours"),
+        new(TimesheetsRead, "View timesheets, for the companies the user may see"),
+        new(TimesheetsWrite, "Open, write, submit, reopen and delete timesheets"),
+        new(TimesheetsApprove, "Approve or reject a submitted timesheet (not the person who submitted it) and send its cost entry to Finance")
     ];
 }

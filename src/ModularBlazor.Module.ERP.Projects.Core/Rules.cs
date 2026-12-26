@@ -32,6 +32,7 @@ public static class Rules
 
     public const int ReasonMaxLength = 500;
     public const int RoleMaxLength = 100;
+    public const int NoteMaxLength = 300;
     public const decimal MaxHours = 100_000m;
     public const decimal MaxRate = 1_000_000m;
 

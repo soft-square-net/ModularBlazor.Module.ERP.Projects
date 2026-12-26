@@ -12,3 +12,5 @@ using soft.square.net.ModularBlazor.Abstractions.Shell;
 [assembly: MenuLink("erp-projects-dashboard", "Dashboard", "erp-projects/dashboard", Parent = "projects", Order = 0)]
 [assembly: MenuLink("erp-projects-projects", "Projects", "erp-projects/projects", Parent = "projects", Order = 1)]
 [assembly: MenuLink("erp-projects-rates", "Rates", "erp-projects/rates", Parent = "projects", Order = 2)]
+[assembly: MenuLink("erp-projects-timesheets", "Timesheets", "erp-projects/timesheets", Parent = "projects", Order = 3)]
+[assembly: MenuLink("erp-projects-settings", "Settings", "erp-projects/settings", Parent = "projects", Order = 4)]

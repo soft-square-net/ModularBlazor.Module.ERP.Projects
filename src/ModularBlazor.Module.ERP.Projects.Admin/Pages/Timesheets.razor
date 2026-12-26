@@ -1,0 +1,399 @@
+@page "/erp-projects/timesheets"
+@inherits ProjectsPageBase
+@using System.Globalization
+@using System.Net.Http.Json
+
+@* Timesheets: one person's week as lines of project, task, day and hours. A MudTail data table lists the company's sheets; the week itself, its lines and the moves (save, submit, approve, reject, reopen, send the cost to Finance) use plain markup, as MudTail has no editable grid or form components yet. No rate or cost is shown here: costs are read with the rates. *@
+
+<PageHeader Title="@L["Timesheets"]" />
+
+<div class="mud-container rp-page">
+  <header class="rp-header">
+    <form class="rp-toolbar" id="rp-filter" @onsubmit="LoadAsync" @onsubmit:preventDefault>
+      <label class="rp-field">@L["Company"]
+        <select id="rp-company" class="mud-input-slot" value="@_company" @onchange="ChooseCompanyAsync" disabled="@Busy">
+          @foreach (var c in _companies)
+          {
+            <option value="@c.Code">@($"{c.Code} - {Name(c.NameEn, c.NameAr)}")</option>
+          }
+        </select>
+      </label>
+      <label class="rp-field">@L["Person"]
+        <select id="rp-person" class="mud-input-slot" @bind="_person">
+          <option value="">@L["Everyone"]</option>
+          @foreach (var e in _employees)
+          {
+            <option value="@e.Number">@($"{e.Number} - {Name(e.NameEn, e.NameAr)}")</option>
+          }
+        </select>
+      </label>
+      <label class="rp-field">@L["Status"]
+        <select id="rp-status" class="mud-input-slot" @bind="_status">
+          <option value="">@L["All"]</option>
+          <option value="draft">@L["Draft"]</option>
+          <option value="submitted">@L["Submitted"]</option>
+          <option value="approved">@L["Approved"]</option>
+          <option value="rejected">@L["Rejected"]</option>
+        </select>
+      </label>
+      <button type="submit" id="rp-go" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" disabled="@Busy">@L["Search"]</button>
+    </form>
+    <form class="rp-toolbar" id="rp-open-form" @onsubmit="OpenWeekAsync" @onsubmit:preventDefault>
+      <label class="rp-field">@L["Day in the week"]<input id="rp-day" type="date" class="mud-input-slot" dir="ltr" required @bind="_day" /></label>
+      <button type="submit" id="rp-open" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@(Busy || _person.Length == 0)">@L["Open the week"]</button>
+    </form>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 rp-error" role="alert">@Error</p>
+  }
+
+  <section class="mud-paper mud-elevation-2 rp-card" id="rp-sheets-card">
+    <MudTailDataTable @ref="_table" Columns="Columns" OnRowClick="OpenSheetAsync" EmptyText="@L["No timesheets."]" />
+    <div class="rp-toolbar"><span class="rp-muted" id="rp-count">@L["{0} timesheets", _count]</span></div>
+  </section>
+
+  @if (_sheet is { } s)
+  {
+    var editable = s.Status == "draft";
+    <section class="mud-paper mud-elevation-2 rp-card" id="rp-sheet-card">
+      <h2 class="mud-typography mud-typography-h6">@s.EmployeeNumber - @Name(s.EmployeeNameEn ?? "", s.EmployeeNameAr ?? "") - <span id="rp-sheet-status">@StatusText(s.Status)</span></h2>
+      <dl class="rp-facts">
+        <div><dt>@L["Week"]</dt><dd><bdi dir="ltr" id="rp-sheet-week">@s.WeekStart.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) - @s.WeekEnd.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</bdi></dd></div>
+        <div><dt>@L["Hours"]</dt><dd id="rp-sheet-hours"><bdi dir="ltr">@Qty(editable ? _lines.Sum(l => l.Hours) : s.TotalHours)</bdi></dd></div>
+        @if (s.SubmittedBy is not null) { <div><dt>@L["Submitted by"]</dt><dd><bdi dir="ltr">@s.SubmittedBy</bdi></dd></div> }
+        @if (s.DecidedBy is not null) { <div><dt>@L["Decided by"]</dt><dd><bdi dir="ltr">@s.DecidedBy</bdi></dd></div> }
+        @if (s.RejectedReason is not null) { <div><dt>@L["Reason"]</dt><dd id="rp-sheet-reason">@s.RejectedReason</dd></div> }
+        @if (s.Status == "approved") { <div><dt>@L["Finance"]</dt><dd id="rp-sheet-ledger">@LedgerText(s)</dd></div> }
+      </dl>
+
+      <div class="rp-scroll">
+        <table class="rp-table" id="rp-lines">
+          <thead>
+            <tr><th>@L["Project"]</th><th>@L["Task"]</th><th>@L["Day"]</th><th class="rp-num">@L["Hours"]</th><th>@L["Note"]</th><th>@L["Billable"]</th>@if (editable) { <th></th> }</tr>
+          </thead>
+          <tbody>
+            @if (editable)
+            {
+              @foreach (var l in _lines)
+              {
+                <tr class="rp-line">
+                  <td>
+                    <select class="mud-input-slot rp-l-project" value="@l.ProjectCode" @onchange="e => ChooseProjectAsync(l, e.Value?.ToString() ?? string.Empty)">
+                      <option value="">@L["Choose a project"]</option>
+                      @foreach (var p in _projects)
+                      {
+                        <option value="@p.Code">@($"{p.Code} - {Name(p.NameEn, p.NameAr)}")</option>
+                      }
+                    </select>
+                  </td>
+                  <td>
+                    <select class="mud-input-slot rp-l-task" @bind="l.TaskNumber">
+                      <option value="0">@L["Choose a task"]</option>
+                      @foreach (var t in TasksOf(l.ProjectCode))
+                      {
+                        <option value="@t.Number">@($"{t.Number} - {Name(t.NameEn, t.NameAr)}")</option>
+                      }
+                    </select>
+                  </td>
+                  <td>
+                    <select class="mud-input-slot rp-l-day" value="@Iso(l.Date)" @onchange="e => l.Date = ParseDay(e.Value?.ToString(), l.Date)">
+                      @foreach (var d in Days(s))
+                      {
+                        <option value="@Iso(d)">@d.ToString("ddd yyyy-MM-dd", CultureInfo.InvariantCulture)</option>
+                      }
+                    </select>
+                  </td>
+                  <td class="rp-num"><input type="number" step="0.25" min="0" max="24" class="mud-input-slot rp-l-hours" dir="ltr" @bind="l.Hours" /></td>
+                  <td><input class="mud-input-slot rp-l-note" dir="auto" maxlength="300" @bind="l.Note" /></td>
+                  <td><input type="checkbox" class="rp-l-billable" @bind="l.Billable" /></td>
+                  <td class="rp-row-actions-cell"><button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small rp-l-remove" @onclick="() => _lines.Remove(l)" disabled="@Busy">@L["Remove"]</button></td>
+                </tr>
+              }
+            }
+            else
+            {
+              @foreach (var l in s.Lines)
+              {
+                <tr class="rp-line">
+                  <td>@l.ProjectCode</td>
+                  <td>@l.TaskNumber</td>
+                  <td><bdi dir="ltr">@l.Date.ToString("ddd yyyy-MM-dd", CultureInfo.InvariantCulture)</bdi></td>
+                  <td class="rp-num"><bdi dir="ltr">@Qty(l.Hours)</bdi></td>
+                  <td>@(l.Note ?? "")</td>
+                  <td>@(l.Billable ? L["Yes"] : L["No"])</td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (editable && _lines.Count == 0) { <p class="rp-muted" id="rp-no-lines">@L["No lines yet."]</p> }
+
+      <div class="rp-row-actions">
+        @if (editable)
+        {
+          <button type="button" id="rp-add-line" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="AddLine" disabled="@Busy">@L["Add a line"]</button>
+          <button type="button" id="rp-save" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="SaveAsync" disabled="@Busy">@L["Save"]</button>
+          <button type="button" id="rp-submit" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="SubmitAsync" disabled="@Busy">@L["Submit"]</button>
+          <button type="button" id="rp-delete" class="mud-button-root mud-button-outlined mud-button-error mud-button-medium" @onclick="DeleteAsync" disabled="@Busy">@L["Delete"]</button>
+        }
+        @if (s.Status == "submitted")
+        {
+          <button type="button" id="rp-approve" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="ApproveAsync" disabled="@Busy">@L["Approve"]</button>
+          <button type="button" id="rp-reject" class="mud-button-root mud-button-outlined mud-button-error mud-button-medium" @onclick="() => _rejecting = true" disabled="@Busy">@L["Reject"]</button>
+        }
+        @if (s.Status == "rejected")
+        {
+          <button type="button" id="rp-reopen" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="ReopenAsync" disabled="@Busy">@L["Reopen"]</button>
+        }
+        @if (s.Status == "approved" && s.LedgerStatus is "none" or "rejected")
+        {
+          <button type="button" id="rp-ledger" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="LedgerAsync" disabled="@Busy">@L["Send the cost to Finance"]</button>
+        }
+      </div>
+
+      @if (_rejecting)
+      {
+        <form class="rp-form" id="rp-reject-form" @onsubmit="RejectAsync" @onsubmit:preventDefault>
+          <label class="rp-field">@L["Reason"]<input id="rp-reject-reason" class="mud-input-slot" dir="auto" required maxlength="500" @bind="_reason" /></label>
+          <div class="rp-row-actions">
+            <button type="submit" id="rp-reject-go" class="mud-button-root mud-button-filled mud-button-error mud-button-medium" disabled="@Busy">@L["Reject"]</button>
+            <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _rejecting = false">@L["Close"]</button>
+          </div>
+        </form>
+      }
+    </section>
+  }
+</div>
+
+@code {
+  private sealed record Company(string Code, string NameEn, string NameAr);
+
+  private sealed class LineForm
+  {
+    public string ProjectCode { get; set; } = "";
+    public int TaskNumber { get; set; }
+    public DateOnly Date { get; set; }
+    public decimal Hours { get; set; } = 1;
+    public string? Note { get; set; }
+    public bool Billable { get; set; } = true;
+  }
+
+  private List<Company> _companies = [];
+  private string _company = "";
+  private string _person = "";
+  private string _status = "";
+  private DateOnly _day = DateOnly.FromDateTime(DateTime.UtcNow);
+  private List<EmployeeDto> _employees = [];
+  private List<ProjectSummaryDto> _projects = [];
+  private readonly Dictionary<string, ProjectDto> _details = [];
+  private TimesheetDto? _sheet;
+  private List<LineForm> _lines = [];
+  private bool _rejecting;
+  private string _reason = "";
+  private int _count;
+  private MudTailDataTable? _table;
+  private List<object>? _rows;
+
+  private IReadOnlyList<object> Columns =>
+  [
+    new { key = "person", title = L["Person"].Value },
+    new { key = "week", title = L["Week"].Value, width = "140px" },
+    new { key = "hours", title = L["Hours"].Value, width = "100px" },
+    new { key = "lines", title = L["Lines"].Value, width = "90px" },
+    new { key = "status", title = L["Status"].Value, width = "120px" },
+    new { key = "finance", title = L["Finance"].Value, width = "120px" },
+  ];
+
+  private static string Qty(decimal hours) => hours.ToString("0.##", CultureInfo.InvariantCulture);
+
+  private string StatusText(string status) => status switch
+  {
+    "draft" => L["Draft"],
+    "submitted" => L["Submitted"],
+    "approved" => L["Approved"],
+    "rejected" => L["Rejected"],
+    _ => status
+  };
+
+  private string LedgerText(TimesheetDto s) => s.LedgerStatus switch
+  {
+    "pending" => L["Waiting for Finance"],
+    "posted" => L["Booked as {0}", s.LedgerEntry ?? ""],
+    "rejected" => L["Finance refused: {0}", s.LedgerReason ?? s.LedgerCode ?? ""],
+    _ => L["Not sent yet"]
+  };
+
+  /// <summary>The value of a day in the picker: always yyyy-MM-dd, whatever the user's language.</summary>
+  private static string Iso(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+  private static DateOnly ParseDay(string? text, DateOnly fallback) =>
+    DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : fallback;
+
+  private static IEnumerable<DateOnly> Days(TimesheetDto s) => Enumerable.Range(0, 7).Select(i => s.WeekStart.AddDays(i));
+
+  private IEnumerable<ProjectTaskDto> TasksOf(string code) =>
+    _details.TryGetValue(code, out var p) ? p.Tasks.Where(t => t.IsActive) : [];
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender)
+    {
+      await RunAsync(async () =>
+      {
+        _companies = await HttpClients.CreateClient(HttpClientNames.WebApi).GetFromJsonAsync<List<Company>>("api/erp-masterdata/companies") ?? [];
+        _company = _companies.FirstOrDefault()?.Code ?? "";
+      });
+      await ChooseAsync();
+    }
+    if (_rows is { } rows && _table is not null)
+    {
+      _rows = null;
+      await _table.SetDataAsync(rows);
+    }
+  }
+
+  private async Task ChooseCompanyAsync(ChangeEventArgs e)
+  {
+    _company = e.Value?.ToString() ?? "";
+    (_person, _sheet) = ("", null);
+    await ChooseAsync();
+  }
+
+  /// <summary>Loads the company's people and its active projects for the pickers, then the list.</summary>
+  private async Task ChooseAsync()
+  {
+    if (_company.Length == 0) return;
+    await RunAsync(async () =>
+    {
+      _employees = [.. await Api.ListEmployeesAsync(_company, null, true)];
+      _projects = [.. await Api.ListProjectsAsync(_company, "active", null)];
+      _details.Clear();
+    });
+    await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    if (_company.Length == 0) return;
+    await RunAsync(async () =>
+    {
+      var list = await Api.ListTimesheetsAsync(_company, string.IsNullOrEmpty(_person) ? null : _person, string.IsNullOrEmpty(_status) ? null : _status);
+      _count = list.Count;
+      _rows = [.. list.Select(t => (object)new
+      {
+        id = t.Id.ToString(CultureInfo.InvariantCulture), person = $"{t.EmployeeNumber} - {Name(t.EmployeeNameEn ?? "", t.EmployeeNameAr ?? "")}",
+        week = t.WeekStart.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), hours = Qty(t.TotalHours), lines = t.Lines.ToString(CultureInfo.InvariantCulture),
+        status = StatusText(t.Status).ToString(), finance = t.LedgerStatus == "none" ? "-" : L[t.LedgerStatus switch { "posted" => "Booked", "pending" => "Waiting", _ => "Refused" }].Value,
+      })];
+    });
+  }
+
+  private async Task OpenWeekAsync()
+  {
+    if (_person.Length == 0) return;
+    var opened = await RunAsync(async () => await ShowAsync(await Api.OpenTimesheetAsync(_company, new OpenBody { Employee = _person, Date = _day })));
+    if (opened) await LoadAsync();
+  }
+
+  private async Task OpenSheetAsync(string id)
+  {
+    if (!int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var number)) return;
+    await RunAsync(async () => await ShowAsync(await Api.GetTimesheetAsync(_company, number)));
+  }
+
+  /// <summary>Shows a sheet, with a line form for each of its lines when it is a draft (and the tasks of the projects they name).</summary>
+  private async Task ShowAsync(TimesheetDto sheet)
+  {
+    _sheet = sheet;
+    _rejecting = false;
+    _reason = "";
+    _lines = [.. sheet.Lines.Select(l => new LineForm { ProjectCode = l.ProjectCode, TaskNumber = l.TaskNumber, Date = l.Date, Hours = l.Hours, Note = l.Note, Billable = l.Billable })];
+    foreach (var code in sheet.Lines.Select(l => l.ProjectCode).Distinct()) await LoadProjectAsync(code);
+  }
+
+  private async Task LoadProjectAsync(string code)
+  {
+    if (code.Length == 0 || _details.ContainsKey(code)) return;
+    var found = _projects.FirstOrDefault(p => p.Code == code);
+    if (found is not null) _details[code] = await Api.GetProjectAsync(_company, found.Id);
+  }
+
+  private async Task ChooseProjectAsync(LineForm line, string code)
+  {
+    line.ProjectCode = code;
+    line.TaskNumber = 0;
+    await RunAsync(() => LoadProjectAsync(code), toast: false);
+    if (TasksOf(code).FirstOrDefault() is { } first) line.TaskNumber = first.Number;
+  }
+
+  private void AddLine()
+  {
+    if (_sheet is not { } s) return;
+    var day = _lines.Count > 0 ? _lines[^1].Date : _day >= s.WeekStart && _day <= s.WeekEnd ? _day : s.WeekStart;
+    _lines.Add(new LineForm { Date = day });
+  }
+
+  private IReadOnlyList<TimesheetLineInput> Inputs() =>
+    [.. _lines.Select(l => new TimesheetLineInput { ProjectCode = l.ProjectCode, TaskNumber = l.TaskNumber, Date = l.Date, Hours = l.Hours, Note = string.IsNullOrWhiteSpace(l.Note) ? null : l.Note, Billable = l.Billable })];
+
+  private async Task SaveAsync()
+  {
+    if (_sheet is not { } s) return;
+    var saved = await RunAsync(async () =>
+    {
+      await ShowAsync(await Api.SaveTimesheetAsync(_company, s.Id, new SaveBody { Version = s.Version, Lines = [.. Inputs()] }));
+      await MudTail.ToastAsync(L["Saved."], "success");
+    });
+    if (saved) await LoadAsync();
+  }
+
+  /// <summary>Saves what is on the screen first, then hands the sheet in.</summary>
+  private async Task SubmitAsync()
+  {
+    if (_sheet is not { } s) return;
+    var done = await RunAsync(async () =>
+    {
+      var saved = await Api.SaveTimesheetAsync(_company, s.Id, new SaveBody { Version = s.Version, Lines = [.. Inputs()] });
+      await ShowAsync(await Api.SubmitTimesheetAsync(_company, s.Id, new VersionBody { Version = saved.Version }));
+      await MudTail.ToastAsync(L["Submitted."], "success");
+    });
+    if (done) await LoadAsync();
+  }
+
+  private async Task MoveAsync(Task<TimesheetDto> call, string message)
+  {
+    var done = await RunAsync(async () =>
+    {
+      await ShowAsync(await call);
+      await MudTail.ToastAsync(message, "success");
+    });
+    if (done) await LoadAsync();
+  }
+
+  private Task ApproveAsync() => _sheet is { } s ? MoveAsync(Api.ApproveTimesheetAsync(_company, s.Id, new VersionBody { Version = s.Version }), L["Approved."]) : Task.CompletedTask;
+
+  private Task ReopenAsync() => _sheet is { } s ? MoveAsync(Api.ReopenTimesheetAsync(_company, s.Id, new VersionBody { Version = s.Version }), L["Reopened."]) : Task.CompletedTask;
+
+  private Task LedgerAsync() => _sheet is { } s ? MoveAsync(Api.SendTimesheetToLedgerAsync(_company, s.Id, new VersionBody { Version = s.Version }), L["Sent to Finance."]) : Task.CompletedTask;
+
+  private async Task RejectAsync()
+  {
+    if (_sheet is not { } s) return;
+    await MoveAsync(Api.RejectTimesheetAsync(_company, s.Id, new RejectBody { Version = s.Version, Reason = _reason }), L["Rejected."]);
+  }
+
+  private async Task DeleteAsync()
+  {
+    if (_sheet is not { } s) return;
+    var deleted = await RunAsync(async () =>
+    {
+      await Api.DeleteTimesheetAsync(_company, s.Id);
+      _sheet = null;
+      await MudTail.ToastAsync(L["Deleted."], "success");
+    });
+    if (deleted) await LoadAsync();
+  }
+}

@@ -1,6 +1,6 @@
 namespace ModularBlazor.Module.ERP.Projects.UseCases;
 
-/// <summary>The events this module reads. It publishes none yet (P2 adds the cost entry request, P5 the project event for Reporting).</summary>
+/// <summary>The events this module reads and publishes (P2: the cost entry of an approved timesheet; P5 adds the project event for Reporting).</summary>
 public static class ProjectsEvents
 {
     /// <summary>MasterData's companies, to keep this module's copies.</summary>
@@ -12,6 +12,13 @@ public static class ProjectsEvents
     /// <summary>HR's employees, to keep who may manage a project or book hours (never their pay).</summary>
     public const string EmployeeChanged = "erp-hr.employee-changed.v1";
 
+    /// <summary>Published to Finance (the cost entry of an approved timesheet); Finance answers with the two events after it.</summary>
+    public const string PostingRequested = "erp-projects.posting-requested.v1";
+
+    public const string EntryPosted = "erp-finance.entry-posted.v1";
+
+    public const string PostingRejected = "erp-finance.posting-rejected.v1";
+
     /// <summary>The patterns this module handles (the manifest's <c>Subscriptions</c>).</summary>
-    public static IReadOnlyList<string> Subscriptions { get; } = [CompanyChanged, PartyChanged, EmployeeChanged];
+    public static IReadOnlyList<string> Subscriptions { get; } = [CompanyChanged, PartyChanged, EmployeeChanged, EntryPosted, PostingRejected];
 }
