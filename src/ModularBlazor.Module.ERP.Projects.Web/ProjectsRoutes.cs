@@ -1,0 +1,15 @@
+using Carter;
+using ModularBlazor.Module.ERP.Projects.Web.Endpoints;
+
+namespace ModularBlazor.Module.ERP.Projects.Web;
+
+public sealed class ProjectsRoutes : ICarterModule
+{
+    public void AddRoutes(IEndpointRouteBuilder app)
+    {
+        // Problem details on the module's own groups (module code, unloads with it). One tag keeps one typed client (ProjectsClient).
+        DashboardEndpoints.Map(app.MapGroup("/dashboard").WithTags("Projects").AddEndpointFilter<ProjectsProblemsFilter>());
+        CustomerEndpoints.Map(app.MapGroup("/customers").WithTags("Projects").AddEndpointFilter<ProjectsProblemsFilter>());
+        CustomerEndpoints.MapEmployees(app.MapGroup("/employees").WithTags("Projects").AddEndpointFilter<ProjectsProblemsFilter>());
+    }
+}
