@@ -27,6 +27,9 @@ public static class ProjectsEvents
     /// <summary>Published to Finance (the cost entry of an approved timesheet); Finance answers with the two events after it.</summary>
     public const string PostingRequested = "erp-projects.posting-requested.v1";
 
+    /// <summary>Published after a project's figures change (status, hours approved, a claim or bill booked, an invoice posted or credited), totals per month, for Reporting's tile.</summary>
+    public const string ProjectChanged = "erp-projects.project-changed.v1";
+
     public const string EntryPosted = "erp-finance.entry-posted.v1";
 
     public const string PostingRejected = "erp-finance.posting-rejected.v1";

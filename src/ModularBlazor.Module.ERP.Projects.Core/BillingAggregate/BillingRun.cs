@@ -251,3 +251,23 @@ public sealed class BillingRunsOfProjectSpec : Specification<BillingRun>
     public BillingRunsOfProjectSpec(string company, string project) =>
         Query.Where(r => r.CompanyCode == company && r.ProjectCode == project).Include(r => r.Items).AsNoTracking();
 }
+
+/// <summary>The runs whose invoice was posted, without their lines or marks: what was billed (invoiced net less credit notes), by the invoice date.</summary>
+public sealed class InvoicedRunsSpec : Specification<BillingRun>
+{
+    public InvoicedRunsSpec(string company, string? project, DateOnly? from, DateOnly? to)
+    {
+        Query.Where(r => r.CompanyCode == company && r.Status == RunStatus.Invoiced);
+        if (!string.IsNullOrWhiteSpace(project)) { var code = Rules.PartyCode(project); Query.Where(r => r.ProjectCode == code); }
+        if (from is { } f) Query.Where(r => r.InvoiceDate >= f);
+        if (to is { } t) Query.Where(r => r.InvoiceDate <= t);
+        Query.AsNoTracking();
+    }
+}
+
+/// <summary>The runs that hold marks (not released), with the marks: which timesheet lines are billed.</summary>
+public sealed class RunsHoldingMarksSpec : Specification<BillingRun>
+{
+    public RunsHoldingMarksSpec(string company) =>
+        Query.Where(r => r.CompanyCode == company && r.Status != RunStatus.Released).Include(r => r.Items).AsNoTracking();
+}

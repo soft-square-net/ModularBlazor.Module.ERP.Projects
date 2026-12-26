@@ -86,7 +86,7 @@ public sealed class TimesheetTests(PostgreSqlDatabase database) : IClassFixture<
     private static SaveTimesheetHandler Save(ProjectsDbContext c) => new(Repo<Timesheet>(c), Repo<EmployeeCopy>(c), Repo<Project>(c), Repo<ProjectSettings>(c), Companies(c));
 
     private static MoveTimesheetHandler Move(ProjectsDbContext c, string user) =>
-        new(Repo<Timesheet>(c), Repo<Rate>(c), Repo<EmployeeCopy>(c), Repo<Project>(c), Repo<ProjectSettings>(c), Companies(c), new Access(user), Time);
+        new(Repo<Timesheet>(c), Repo<Rate>(c), Repo<EmployeeCopy>(c), Repo<Project>(c), Repo<ProjectSettings>(c), Companies(c), new Access(user), Time, Snap.Of(c, Time));
 
     private static TimesheetLineInput Line(int dayOffset = 0, decimal hours = 4) => new("web", 1, Monday.AddDays(dayOffset), hours, "work", true);
 

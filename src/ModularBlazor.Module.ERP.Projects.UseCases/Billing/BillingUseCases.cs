@@ -9,6 +9,7 @@ using ModularBlazor.Module.ERP.Projects.Core.RateAggregate;
 using ModularBlazor.Module.ERP.Projects.Core.SettingsAggregate;
 using ModularBlazor.Module.ERP.Projects.Core.TimesheetAggregate;
 using ModularBlazor.Module.ERP.Projects.UseCases.Companies;
+using ModularBlazor.Module.ERP.Projects.UseCases.Reports;
 
 namespace ModularBlazor.Module.ERP.Projects.UseCases.Billing;
 
@@ -241,7 +242,7 @@ public sealed record SalesDraftRemoved(string CompanyCode, string Reference);
 /// Follows Finance's posted invoices: the invoice with a run's reference marks the run invoiced (with its number); a credit note of that invoice counts against it, and when credit notes
 /// take back the whole of it the run is released and its lines are free to be billed again. The platform saves with the inbox row, so it never saves.
 /// </summary>
-public sealed class SalesPostedHandler(IRepository<BillingRun> runs, TimeProvider clock) : IIntegrationEventHandler
+public sealed class SalesPostedHandler(IRepository<BillingRun> runs, TimeProvider clock, ProjectSnapshots snapshots) : IIntegrationEventHandler
 {
     public async Task HandleAsync(IntegrationEnvelope envelope, CancellationToken ct)
     {
@@ -250,10 +251,13 @@ public sealed class SalesPostedHandler(IRepository<BillingRun> runs, TimeProvide
         if (string.Equals(e.Kind, "invoice", StringComparison.OrdinalIgnoreCase))
         {
             if (e.Reference is null || !e.Reference.StartsWith(BillingRun.ReferencePrefix, StringComparison.Ordinal)) return;
-            if (await runs.FirstOrDefaultAsync(new BillingRunByReferenceSpec(company, e.Reference), ct) is { } run) run.Invoiced(e.Number, e.Net);
+            if (await runs.FirstOrDefaultAsync(new BillingRunByReferenceSpec(company, e.Reference), ct) is { } run && run.Invoiced(e.Number, e.Net))
+                await snapshots.PublishAsync(company, [run.ProjectCode], new PendingChange(Run: run), ct);
         }
         else if (e.OriginalNumber is not null && await runs.FirstOrDefaultAsync(new BillingRunByInvoiceSpec(company, e.OriginalNumber), ct) is { } run)
-            run.Credited(e.Number, e.Net, clock.GetUtcNow());
+        {
+            if (run.Credited(e.Number, e.Net, clock.GetUtcNow()).Changed) await snapshots.PublishAsync(company, [run.ProjectCode], new PendingChange(Run: run), ct);
+        }
     }
 }
 

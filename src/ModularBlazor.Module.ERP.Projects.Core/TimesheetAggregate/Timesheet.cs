@@ -272,3 +272,10 @@ public sealed class AnyTimesheetSpec : Specification<Timesheet>
 {
     public AnyTimesheetSpec(string company) => Query.Where(t => t.CompanyCode == company).Take(1).AsNoTracking();
 }
+
+/// <summary>The company's approved sheets that have a line on this project, with their lines (all of them: the caller picks the project's), for the project's figures.</summary>
+public sealed class ApprovedTimesheetsOfProjectSpec : Specification<Timesheet>
+{
+    public ApprovedTimesheetsOfProjectSpec(string company, string project) =>
+        Query.Where(t => t.CompanyCode == company && t.Status == TimesheetStatus.Approved && t.Lines.Any(l => l.ProjectCode == project)).Include(t => t.Lines).AsNoTracking();
+}

@@ -8,7 +8,8 @@ public sealed class PermissionsAndEvents
     public void ThePermissionsAreUnderThePrefix()
     {
         ProjectsPermissions.All.Select(p => p.Name).ShouldBe(["erp-projects.read", "erp-projects.projects.read", "erp-projects.projects.write", "erp-projects.rates.read", "erp-projects.rates.write",
-            "erp-projects.settings.write", "erp-projects.timesheets.read", "erp-projects.timesheets.write", "erp-projects.timesheets.approve", "erp-projects.costs.read", "erp-projects.milestones.complete", "erp-projects.billing.read", "erp-projects.billing.write"]);
+            "erp-projects.settings.write", "erp-projects.timesheets.read", "erp-projects.timesheets.write", "erp-projects.timesheets.approve", "erp-projects.costs.read", "erp-projects.milestones.complete", "erp-projects.billing.read", "erp-projects.billing.write",
+            "erp-projects.reports.read", "erp-projects.reports.people", "erp-projects.reports.export", "erp-projects.replay"]);
         ProjectsPermissions.All.ShouldAllBe(p => p.Name.StartsWith("erp-projects."));
     }
 

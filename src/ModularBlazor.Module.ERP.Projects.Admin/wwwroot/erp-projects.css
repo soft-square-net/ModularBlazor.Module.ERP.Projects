@@ -23,3 +23,6 @@
 .rp-row-actions-cell { white-space: nowrap; }
 .rp-child td:first-child { padding-inline-start: 24px; }
 .rp-off td { color: var(--mud-palette-text-disabled); text-decoration: line-through; }
+
+/* The Excel export: the button, then the download link once the file is ready. */
+.rp-export { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-block-start: .75rem; }

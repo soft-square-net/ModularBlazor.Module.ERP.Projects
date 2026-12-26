@@ -38,6 +38,8 @@
     <None Include="..\..\src\ModularBlazor.Module.ERP.Projects.Admin\Pages\Costs.razor" Link="Costs.razor" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\ModularBlazor.Module.ERP.Projects.Admin\Pages\Billing.razor" Link="Billing.razor" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\src\ModularBlazor.Module.ERP.Projects.Admin\Pages\Milestones.razor" Link="Milestones.razor" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\ModularBlazor.Module.ERP.Projects.Admin\Pages\Reports.razor" Link="Reports.razor" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\ModularBlazor.Module.ERP.Projects.Admin\Pages\ExportButton.razor" Link="ExportButton.razor" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

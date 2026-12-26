@@ -64,11 +64,11 @@ public sealed class ProjectAndRateTests(PostgreSqlDatabase database) : IClassFix
         new(code, "Website", "موقع", customer, manager, new DateOnly(2027, 3, 1), null, billing);
 
     private static CreateProjectHandler Create(ProjectsDbContext c) =>
-        new(Repo<Project>(c), Repo<PartyCopy>(c), Repo<EmployeeCopy>(c), Companies(c), Ann, Time);
+        new(Repo<Project>(c), Repo<PartyCopy>(c), Repo<EmployeeCopy>(c), Companies(c), Ann, Time, Snap.Of(c, Time));
 
     private static ChangeTaskHandler Tasks(ProjectsDbContext c) => new(Repo<Project>(c), Repo<PartyCopy>(c), Repo<EmployeeCopy>(c), Companies(c));
 
-    private static MoveProjectHandler Move(ProjectsDbContext c) => new(Repo<Project>(c), Repo<PartyCopy>(c), Repo<EmployeeCopy>(c), Companies(c), Ann, Time);
+    private static MoveProjectHandler Move(ProjectsDbContext c) => new(Repo<Project>(c), Repo<PartyCopy>(c), Repo<EmployeeCopy>(c), Companies(c), Ann, Time, Snap.Of(c, Time));
 
     private static async Task<ProjectDto> NewProjectAsync(ProjectsDbContext c, ProjectInput? input = null)
     {

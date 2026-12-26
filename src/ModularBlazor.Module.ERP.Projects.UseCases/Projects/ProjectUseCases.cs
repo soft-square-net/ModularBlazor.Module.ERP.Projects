@@ -4,6 +4,7 @@ using ModularBlazor.Module.ERP.Projects.Core.EmployeeAggregate;
 using ModularBlazor.Module.ERP.Projects.Core.PartyAggregate;
 using ModularBlazor.Module.ERP.Projects.Core.ProjectAggregate;
 using ModularBlazor.Module.ERP.Projects.UseCases.Companies;
+using ModularBlazor.Module.ERP.Projects.UseCases.Reports;
 
 namespace ModularBlazor.Module.ERP.Projects.UseCases.Projects;
 
@@ -111,7 +112,7 @@ public sealed record CreateProjectCommand(string Company, ProjectInput Input) : 
 
 /// <summary>Opens a draft project. Its code is the company's own (two projects of a company do not share one); its tasks are added after.</summary>
 public sealed class CreateProjectHandler(
-    IRepository<Project> projects, IReadRepository<PartyCopy> parties, IReadRepository<EmployeeCopy> employees, CompanyDirectory companies, IAccessScopes access, TimeProvider clock)
+    IRepository<Project> projects, IReadRepository<PartyCopy> parties, IReadRepository<EmployeeCopy> employees, CompanyDirectory companies, IAccessScopes access, TimeProvider clock, ProjectSnapshots snapshots)
     : ICommandHandler<CreateProjectCommand, Result<ProjectDto>>
 {
     public async ValueTask<Result<ProjectDto>> Handle(CreateProjectCommand command, CancellationToken ct)
@@ -128,6 +129,7 @@ public sealed class CreateProjectHandler(
         var manager = await reader.ManagerAsync(company.Value.Code, input.ManagerNumber, ct);
         if (manager is null) return Result<ProjectDto>.NotFound($"There is no employee {input.ManagerNumber} in {company.Value.Code} to manage the project.");
         var project = Project.Create(company.Value, code, Details(input), customer, manager, access.UserId, clock.GetUtcNow());
+        await snapshots.PublishAsync(project.CompanyCode, [project.Code], new PendingChange(Project: project), ct);
         await projects.AddAsync(project, ct);
         return await reader.DtoAsync(project, ct);
     }
@@ -139,7 +141,7 @@ public sealed class CreateProjectHandler(
 public sealed record UpdateProjectCommand(string Company, int Id, int Version, ProjectInput Input) : ICommand<Result<ProjectDto>>;
 
 /// <summary>Changes a project that is not over. Its code does not change.</summary>
-public sealed class UpdateProjectHandler(IRepository<Project> projects, IReadRepository<PartyCopy> parties, IReadRepository<EmployeeCopy> employees, CompanyDirectory companies)
+public sealed class UpdateProjectHandler(IRepository<Project> projects, IReadRepository<PartyCopy> parties, IReadRepository<EmployeeCopy> employees, CompanyDirectory companies, ProjectSnapshots snapshots)
     : ICommandHandler<UpdateProjectCommand, Result<ProjectDto>>
 {
     public async ValueTask<Result<ProjectDto>> Handle(UpdateProjectCommand command, CancellationToken ct)
@@ -158,6 +160,7 @@ public sealed class UpdateProjectHandler(IRepository<Project> projects, IReadRep
         var manager = await reader.ManagerAsync(company.Value.Code, input.ManagerNumber, ct);
         if (manager is null) return Result<ProjectDto>.NotFound($"There is no employee {input.ManagerNumber} in {company.Value.Code} to manage the project.");
         project.Edit(CreateProjectHandler.Details(input), customer, manager);
+        await snapshots.PublishAsync(project.CompanyCode, [project.Code], new PendingChange(Project: project), ct);
         await projects.UpdateAsync(project, ct);
         return await reader.DtoAsync(project, ct);
     }
@@ -169,7 +172,7 @@ public sealed record MoveProjectCommand(string Company, int Id, int Version, Pro
 
 /// <summary>Start, hold, resume, complete or cancel (with a reason) a project.</summary>
 public sealed class MoveProjectHandler(
-    IRepository<Project> projects, IReadRepository<PartyCopy> parties, IReadRepository<EmployeeCopy> employees, CompanyDirectory companies, IAccessScopes access, TimeProvider clock)
+    IRepository<Project> projects, IReadRepository<PartyCopy> parties, IReadRepository<EmployeeCopy> employees, CompanyDirectory companies, IAccessScopes access, TimeProvider clock, ProjectSnapshots snapshots)
     : ICommandHandler<MoveProjectCommand, Result<ProjectDto>>
 {
     public async ValueTask<Result<ProjectDto>> Handle(MoveProjectCommand command, CancellationToken ct)
@@ -191,6 +194,7 @@ public sealed class MoveProjectHandler(
             case ProjectStep.Complete: project.Complete(access.UserId, now); break;
             default: project.Cancel(command.Reason, access.UserId, now); break;
         }
+        await snapshots.PublishAsync(project.CompanyCode, [project.Code], new PendingChange(Project: project), ct);
         await projects.UpdateAsync(project, ct);
         return await reader.DtoAsync(project, ct);
     }

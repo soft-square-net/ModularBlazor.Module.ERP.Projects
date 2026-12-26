@@ -7,6 +7,7 @@ using ModularBlazor.Module.ERP.Projects.Core.RateAggregate;
 using ModularBlazor.Module.ERP.Projects.Core.SettingsAggregate;
 using ModularBlazor.Module.ERP.Projects.Core.TimesheetAggregate;
 using ModularBlazor.Module.ERP.Projects.UseCases.Companies;
+using ModularBlazor.Module.ERP.Projects.UseCases.Reports;
 
 namespace ModularBlazor.Module.ERP.Projects.UseCases.Timesheets;
 
@@ -151,7 +152,7 @@ public sealed record MoveTimesheetCommand(string Company, int Id, int Version, T
 /// <summary>Submit, approve, reject (with a reason) or reopen. Approving costs the lines at the rates of their days; nothing is sent to Finance until someone sends it.</summary>
 public sealed class MoveTimesheetHandler(
     IRepository<Timesheet> sheets, IReadRepository<Rate> rates, IReadRepository<EmployeeCopy> employees, IReadRepository<Project> projects, IReadRepository<ProjectSettings> settings,
-    CompanyDirectory companies, IAccessScopes access, TimeProvider clock) : ICommandHandler<MoveTimesheetCommand, Result<TimesheetDto>>
+    CompanyDirectory companies, IAccessScopes access, TimeProvider clock, ProjectSnapshots snapshots) : ICommandHandler<MoveTimesheetCommand, Result<TimesheetDto>>
 {
     public async ValueTask<Result<TimesheetDto>> Handle(MoveTimesheetCommand command, CancellationToken ct)
     {
@@ -171,6 +172,7 @@ public sealed class MoveTimesheetHandler(
                 break;
             case TimesheetStep.Approve:
                 sheet.Approve(access.UserId, now, [.. await rates.ListAsync(new RatesOfEmployeeSpec(sheet.CompanyCode, sheet.EmployeeNumber), ct)]);
+                await snapshots.PublishAsync(sheet.CompanyCode, sheet.Lines.Select(l => l.ProjectCode), new PendingChange(Sheet: sheet), ct);
                 break;
             case TimesheetStep.Reject: sheet.Reject(command.Reason, access.UserId, now); break;
             default: sheet.Reopen(); break;

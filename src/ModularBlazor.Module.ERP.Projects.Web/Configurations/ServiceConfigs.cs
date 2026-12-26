@@ -17,6 +17,7 @@ public static class ServiceConfigs
         services.Configure<ProjectsOptions>(settings.GetSection("Projects"));
         services.AddInfrastructureServices();
         services.AddScoped<CompanyDirectory>();
+        services.AddScoped<UseCases.Reports.ProjectSnapshots>();
         services.TryAddSingleton(TimeProvider.System);
 
         // Integration event handlers, by pattern; the same patterns are the manifest's Subscriptions.

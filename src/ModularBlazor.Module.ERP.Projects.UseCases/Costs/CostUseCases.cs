@@ -5,6 +5,7 @@ using ModularBlazor.Module.ERP.Projects.Core.CostAggregate;
 using ModularBlazor.Module.ERP.Projects.Core.ProjectAggregate;
 using ModularBlazor.Module.ERP.Projects.Core.TimesheetAggregate;
 using ModularBlazor.Module.ERP.Projects.UseCases.Companies;
+using ModularBlazor.Module.ERP.Projects.UseCases.Reports;
 
 namespace ModularBlazor.Module.ERP.Projects.UseCases.Costs;
 
@@ -25,49 +26,62 @@ public sealed record PurchasePosted(string CompanyCode, string Kind, string Numb
 /// <summary>Keeps the cost rows of one document in step with the event: a row per project it names, the others of that document removed. The platform saves with the inbox row.</summary>
 internal static class CostRows
 {
-    public static async Task KeepAsync(IRepository<ProjectCost> costs, string company, string source, string number, DateOnly date, int version,
+    /// <returns>The projects the document touched (named now or before) and its rows as they will be once saved, to send the projects on; null when the event names no document.</returns>
+    public static async Task<(IReadOnlySet<string> Affected, CostDocument Document)?> KeepAsync(IRepository<ProjectCost> costs, string company, string source, string number, DateOnly date, int version,
         IEnumerable<(string Project, decimal Amount)> named, CancellationToken ct)
     {
         company = Rules.PartyCode(company);
         number = (number ?? "").Trim();
-        if (company.Length == 0 || number.Length == 0) return;
+        if (company.Length == 0 || number.Length == 0) return null;
 
         var wanted = named.Select(n => (Project: Rules.PartyCode(n.Project), n.Amount)).Where(n => n.Project.Length is > 0 and <= Rules.PartyCodeMaxLength)
             .GroupBy(n => n.Project).ToDictionary(g => g.Key, g => g.Sum(n => n.Amount));
         var rows = await costs.ListAsync(new ProjectCostsOfDocumentSpec(company, source, number), ct);
+        var affected = new HashSet<string>(wanted.Keys);
+        var final = new List<(string Project, DateOnly Date, decimal Amount)>();
 
         foreach (var row in rows)
         {
+            affected.Add(row.ProjectCode);
             if (!wanted.TryGetValue(row.ProjectCode, out var amount))
             {
                 if (version > row.SourceVersion) await costs.DeleteAsync(row, ct);   // the document no longer names this project
+                else final.Add((row.ProjectCode, row.Date, row.Amount));
                 continue;
             }
             row.Apply(date, amount, version);
+            final.Add((row.ProjectCode, row.Date, row.Amount));
             wanted.Remove(row.ProjectCode);
         }
         foreach (var (project, amount) in wanted)
-            await costs.AddAsync(ProjectCost.Create(company, project, source, number, date, amount, version), ct);
+        {
+            var added = ProjectCost.Create(company, project, source, number, date, amount, version);
+            await costs.AddAsync(added, ct);
+            final.Add((project, added.Date, added.Amount));
+        }
+        return (affected, new CostDocument(source, number, final));
     }
 }
 
 /// <summary>Takes Expenses' claim-posted event. A claim that names no project writes nothing (and clears what an earlier version wrote).</summary>
-public sealed class ClaimPostedHandler(IRepository<ProjectCost> costs) : IIntegrationEventHandler
+public sealed class ClaimPostedHandler(IRepository<ProjectCost> costs, ProjectSnapshots snapshots) : IIntegrationEventHandler
 {
     public async Task HandleAsync(IntegrationEnvelope envelope, CancellationToken ct)
     {
         var e = envelope.DataAs<ClaimPosted>();
-        await CostRows.KeepAsync(costs, e.CompanyCode, CostSource.Claim, e.Number, e.Date, e.Version, (e.Projects ?? []).Select(p => (p.ProjectCode, p.Amount)), ct);
+        if (await CostRows.KeepAsync(costs, e.CompanyCode, CostSource.Claim, e.Number, e.Date, e.Version, (e.Projects ?? []).Select(p => (p.ProjectCode, p.Amount)), ct) is { } kept)
+            await snapshots.PublishAsync(e.CompanyCode, kept.Affected, new PendingChange(Document: kept.Document), ct);
     }
 }
 
 /// <summary>Takes Finance's purchase-posted event (a bill never changes once posted, so its version is 1).</summary>
-public sealed class PurchasePostedHandler(IRepository<ProjectCost> costs) : IIntegrationEventHandler
+public sealed class PurchasePostedHandler(IRepository<ProjectCost> costs, ProjectSnapshots snapshots) : IIntegrationEventHandler
 {
     public async Task HandleAsync(IntegrationEnvelope envelope, CancellationToken ct)
     {
         var e = envelope.DataAs<PurchasePosted>();
-        await CostRows.KeepAsync(costs, e.CompanyCode, CostSource.Bill, e.Number, e.Date, 1, (e.Projects ?? []).Select(p => (p.ProjectCode, p.Net)), ct);
+        if (await CostRows.KeepAsync(costs, e.CompanyCode, CostSource.Bill, e.Number, e.Date, 1, (e.Projects ?? []).Select(p => (p.ProjectCode, p.Net)), ct) is { } kept)
+            await snapshots.PublishAsync(e.CompanyCode, kept.Affected, new PendingChange(Document: kept.Document), ct);
     }
 }
 

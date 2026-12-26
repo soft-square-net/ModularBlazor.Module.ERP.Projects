@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using soft.square.net.WebApi.Contracts.Messaging;
 using soft.square.net.WebApi.Data;
 using ModularBlazor.Module.ERP.Projects.Core.CompanyAggregate;
+using ModularBlazor.Module.ERP.Projects.Core.ProjectAggregate;
+using ModularBlazor.Module.ERP.Projects.Core.TimesheetAggregate;
 using ModularBlazor.Module.ERP.Projects.UseCases;
 using ModularBlazor.Module.ERP.Projects.UseCases.Companies;
 using ModularBlazor.Module.ERP.Projects.UseCases.Dashboard;
@@ -73,18 +75,19 @@ public sealed class CompanyCopyTests(PostgreSqlDatabase database) : IClassFixtur
     }
 
     [Fact]
-    public async Task TheDashboardOfAKnownCompanyIsEmptyAndOfAnUnknownOneNotFound()
+    public async Task TheDashboardOfAKnownCompanyHasThreeTilesAtZeroAndOfAnUnknownOneIsNotFound()
     {
         await using var context = database.For("dash1");
         context.Add(CompanyCopy.Create("HQ", "Nile Press", "دار النيل", "EGP", true, 1));
         await context.SaveChangesAsync(Ct);
-        var handler = new GetDashboardHandler(new CompanyDirectory(new EfRepository<CompanyCopy>(context), new NoCompanies()), new Clock());
+        var handler = new GetDashboardHandler(new CompanyDirectory(new EfRepository<CompanyCopy>(context), new NoCompanies()), new EfRepository<Project>(context), new EfRepository<Timesheet>(context), new Clock());
 
         var known = await handler.Handle(new GetDashboardQuery("hq"), Ct);
         var unknown = await handler.Handle(new GetDashboardQuery("NOPE"), Ct);
 
         known.IsSuccess.ShouldBeTrue();
-        (known.Value.CompanyCode, known.Value.BaseCurrency, known.Value.Tiles.Count).ShouldBe(("HQ", "EGP", 0));
+        (known.Value.CompanyCode, known.Value.BaseCurrency, known.Value.Tiles.Count).ShouldBe(("HQ", "EGP", 3));
+        known.Value.Tiles.Select(t => t.Value).ShouldBe(["0", "0", "0"]);
         unknown.Status.ShouldBe(Ardalis.Result.ResultStatus.NotFound);
     }
 }

@@ -56,13 +56,13 @@ public sealed class CostTests(PostgreSqlDatabase database) : IClassFixture<Postg
 
     private static async Task ClaimAsync(ProjectsDbContext c, ClaimPosted claim)
     {
-        await new ClaimPostedHandler(Repo<ProjectCost>(c)).HandleAsync(Envelope(ProjectsEvents.ClaimPosted, claim), Ct);
+        await new ClaimPostedHandler(Repo<ProjectCost>(c), Snap.Of(c, Time)).HandleAsync(Envelope(ProjectsEvents.ClaimPosted, claim), Ct);
         await c.SaveChangesAsync(Ct);
     }
 
     private static async Task BillAsync(ProjectsDbContext c, PurchasePosted bill)
     {
-        await new PurchasePostedHandler(Repo<ProjectCost>(c)).HandleAsync(Envelope(ProjectsEvents.PurchasePosted, bill), Ct);
+        await new PurchasePostedHandler(Repo<ProjectCost>(c), Snap.Of(c, Time)).HandleAsync(Envelope(ProjectsEvents.PurchasePosted, bill), Ct);
         await c.SaveChangesAsync(Ct);
     }
 
@@ -123,7 +123,7 @@ public sealed class CostTests(PostgreSqlDatabase database) : IClassFixture<Postg
         var saved = (await new SaveTimesheetHandler(Repo<Timesheet>(context), Repo<EmployeeCopy>(context), Repo<Project>(context), Repo<ProjectSettings>(context), Companies(context))
             .Handle(new SaveTimesheetCommand("HQ", opened.Id, opened.Version, [new TimesheetLineInput("web", 1, Monday, 4m, "work", true)]), Ct)).Value;
         await context.SaveChangesAsync(Ct);
-        MoveTimesheetHandler Move(string user) => new(Repo<Timesheet>(context), Repo<Rate>(context), Repo<EmployeeCopy>(context), Repo<Project>(context), Repo<ProjectSettings>(context), Companies(context), new Access(user), Time);
+        MoveTimesheetHandler Move(string user) => new(Repo<Timesheet>(context), Repo<Rate>(context), Repo<EmployeeCopy>(context), Repo<Project>(context), Repo<ProjectSettings>(context), Companies(context), new Access(user), Time, Snap.Of(context, Time));
         var submitted = (await Move("ann").Handle(new MoveTimesheetCommand("HQ", saved.Id, saved.Version, TimesheetStep.Submit, null), Ct)).Value;
         await context.SaveChangesAsync(Ct);
         await Move("bob").Handle(new MoveTimesheetCommand("HQ", saved.Id, submitted.Version, TimesheetStep.Approve, null), Ct);

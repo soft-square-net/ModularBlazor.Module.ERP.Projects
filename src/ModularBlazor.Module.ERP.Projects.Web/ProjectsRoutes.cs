@@ -16,6 +16,8 @@ public sealed class ProjectsRoutes : ICarterModule
         CostEndpoints.Map(app.MapGroup("/costs").WithTags("Projects").AddEndpointFilter<ProjectsProblemsFilter>());
         BillingEndpoints.Map(app.MapGroup("/billing").WithTags("Projects").AddEndpointFilter<ProjectsProblemsFilter>());
         MilestoneEndpoints.Map(app.MapGroup("/milestones").WithTags("Projects").AddEndpointFilter<ProjectsProblemsFilter>());
+        ReportEndpoints.Map(app.MapGroup("/reports").WithTags("Projects").AddEndpointFilter<ProjectsProblemsFilter>());
+        ReplayEndpoints.Map(app.MapGroup("/replay").WithTags("Projects").AddEndpointFilter<ProjectsProblemsFilter>());
         SettingsEndpoints.Map(app.MapGroup("/settings").WithTags("Projects").AddEndpointFilter<ProjectsProblemsFilter>());
         CustomerEndpoints.MapEmployees(app.MapGroup("/employees").WithTags("Projects").AddEndpointFilter<ProjectsProblemsFilter>());
     }

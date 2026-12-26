@@ -1,0 +1,204 @@
+@page "/erp-projects/reports"
+@inherits ProjectsPageBase
+@using System.Globalization
+@using System.Net.Http.Json
+
+@* Reports: the margin of each project over a period, the tasks over their budget, and the approved hours of each person by week. Each can be downloaded as Excel. Plain tables: MudTail has no table component for figures with a totals row. *@
+
+<PageHeader Title="@L["Project reports"]" />
+
+<div class="mud-container rp-page">
+  <header class="rp-header">
+    <form class="rp-toolbar" id="rp-period-form" @onsubmit="LoadAsync" @onsubmit:preventDefault>
+      <label class="rp-field">@L["Company"]
+        <select id="rp-company" class="mud-input-slot" value="@_company" @onchange="ChooseCompanyAsync" disabled="@Busy">
+          @foreach (var c in _companies)
+          {
+            <option value="@c.Code">@($"{c.Code} - {Name(c.NameEn, c.NameAr)}")</option>
+          }
+        </select>
+      </label>
+      <label class="rp-field">@L["From"]<input id="rp-from" type="date" class="mud-input-slot" dir="ltr" @bind="_from" /></label>
+      <label class="rp-field">@L["To"]<input id="rp-to" type="date" class="mud-input-slot" dir="ltr" @bind="_to" /></label>
+      <button type="submit" id="rp-show" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@(Busy || _company.Length == 0)">@L["Show"]</button>
+    </form>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 rp-error" role="alert">@Error</p>
+  }
+
+  <section class="mud-paper mud-elevation-2 rp-card" id="rp-margin-card">
+    <h2 class="mud-typography mud-typography-h6">@L["Margin by project"]</h2>
+    <p class="mud-typography mud-typography-body2 rp-muted">@L["Cost is the approved hours at their cost rates, the expense claims and the supplier bills of the period. Billed is the invoices dated in the period less their credit notes. Hours are those worked in the period; billed hours are those a billing run holds."]</p>
+    @if (_margin is { } m)
+    {
+      @if (m.Rows.Count == 0)
+      {
+        <p class="mud-typography mud-typography-body2 rp-muted" id="rp-margin-empty">@L["No project has hours, cost or invoices in that period."]</p>
+      }
+      else
+      {
+        <div class="rp-scroll">
+          <table class="rp-table" id="rp-margin">
+            <thead>
+              <tr><th>@L["Project"]</th><th class="rp-num">@L["Budget hours"]</th><th class="rp-num">@L["Booked hours"]</th><th class="rp-num">@L["Billable hours"]</th><th class="rp-num">@L["Billed hours"]</th>
+                <th class="rp-num">@L["Hours"]</th><th class="rp-num">@L["Expense claims"]</th><th class="rp-num">@L["Supplier bills"]</th><th class="rp-num">@L["Cost"]</th>
+                <th class="rp-num">@L["Billed"]</th><th class="rp-num">@L["Margin"]</th><th class="rp-num">%</th></tr>
+            </thead>
+            <tbody>
+              @foreach (var r in m.Rows)
+              {
+                <tr data-project="@r.ProjectCode">
+                  <td>@($"{r.ProjectCode} - {Name(r.NameEn, r.NameAr)}")</td>
+                  <td class="rp-num"><bdi dir="ltr">@Hours(r.BudgetHours)</bdi></td>
+                  <td class="rp-num"><bdi dir="ltr">@Hours(r.BookedHours)</bdi></td>
+                  <td class="rp-num"><bdi dir="ltr">@Hours(r.BillableHours)</bdi></td>
+                  <td class="rp-num"><bdi dir="ltr">@Hours(r.BilledHours)</bdi></td>
+                  <td class="rp-num"><bdi dir="ltr">@Money(r.Labour)</bdi></td>
+                  <td class="rp-num"><bdi dir="ltr">@Money(r.Expenses)</bdi></td>
+                  <td class="rp-num"><bdi dir="ltr">@Money(r.Purchases)</bdi></td>
+                  <td class="rp-num"><bdi dir="ltr">@Money(r.Cost)</bdi></td>
+                  <td class="rp-num"><bdi dir="ltr">@Money(r.Billed)</bdi></td>
+                  <td class="rp-num"><bdi dir="ltr">@Money(r.Margin)</bdi></td>
+                  <td class="rp-num"><bdi dir="ltr">@(r.MarginPercent is { } pct ? Money(pct) : "-")</bdi></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <dl class="rp-facts" id="rp-margin-totals">
+          <div><dt>@L["Cost"]</dt><dd><bdi dir="ltr" id="rp-total-cost">@Money(m.Cost)</bdi></dd></div>
+          <div><dt>@L["Billed"]</dt><dd><bdi dir="ltr" id="rp-total-billed">@Money(m.Billed)</bdi></dd></div>
+          <div><dt>@L["Margin"]</dt><dd><bdi dir="ltr" id="rp-total-margin">@Money(m.Margin)</bdi></dd></div>
+          <div><dt>@L["Currency"]</dt><dd><bdi dir="ltr">@m.Currency</bdi></dd></div>
+        </dl>
+      }
+      <ExportButton About="@($"margin-{m.CompanyCode}-{m.From}-{m.To}")" Export="@((client, arabic) => client.ExportMarginAsync(m.CompanyCode, m.From, m.To, arabic))" />
+    }
+  </section>
+
+  <section class="mud-paper mud-elevation-2 rp-card" id="rp-overruns-card">
+    <h2 class="mud-typography mud-typography-h6">@L["Hours over budget"]</h2>
+    <p class="mud-typography mud-typography-body2 rp-muted">@L["Approved hours, all time, against the budget hours of a task (and of a whole project, the sum of its tasks that are on). Cancelled projects are left out."]</p>
+    @if (_overruns is { } o)
+    {
+      @if (o.Rows.Count == 0)
+      {
+        <p class="mud-typography mud-typography-body2 rp-muted" id="rp-overruns-empty">@L["No task is over its budget."]</p>
+      }
+      else
+      {
+        <div class="rp-scroll">
+          <table class="rp-table" id="rp-overruns">
+            <thead><tr><th>@L["Project"]</th><th>@L["Task"]</th><th class="rp-num">@L["Budget hours"]</th><th class="rp-num">@L["Booked hours"]</th><th class="rp-num">@L["Over"]</th><th class="rp-num">%</th></tr></thead>
+            <tbody>
+              @foreach (var r in o.Rows)
+              {
+                <tr data-project="@r.ProjectCode" data-task="@(r.TaskNumber?.ToString(CultureInfo.InvariantCulture) ?? "")">
+                  <td>@($"{r.ProjectCode} - {Name(r.ProjectNameEn, r.ProjectNameAr)}")</td>
+                  <td>@(r.TaskNumber is null ? L["(whole project)"] : $"{r.TaskNumber} - {Name(r.TaskNameEn ?? "", r.TaskNameAr ?? "")}")</td>
+                  <td class="rp-num"><bdi dir="ltr">@Hours(r.BudgetHours)</bdi></td>
+                  <td class="rp-num"><bdi dir="ltr">@Hours(r.BookedHours)</bdi></td>
+                  <td class="rp-num"><bdi dir="ltr">@Hours(r.OverHours)</bdi></td>
+                  <td class="rp-num"><bdi dir="ltr">@Money(r.OverPercent)</bdi></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      <ExportButton About="@($"overruns-{o.CompanyCode}")" Export="@((client, arabic) => client.ExportOverrunsAsync(o.CompanyCode, arabic))" />
+    }
+  </section>
+
+  <section class="mud-paper mud-elevation-2 rp-card" id="rp-people-card">
+    <h2 class="mud-typography mud-typography-h6">@L["Hours by person and week"]</h2>
+    <p class="mud-typography mud-typography-body2 rp-muted">@L["Approved hours in the period, by week. Hours only: no rate and no pay. It needs its own permission, as it is about people."]</p>
+    <form class="rp-toolbar" id="rp-people-form" @onsubmit="LoadPeopleAsync" @onsubmit:preventDefault>
+      <label class="rp-field">@L["Project code"]<input id="rp-people-project" class="mud-input-slot" dir="ltr" maxlength="20" @bind="_peopleProject" /></label>
+      <button type="submit" id="rp-people-show" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" disabled="@(Busy || _company.Length == 0)">@L["Show hours by person"]</button>
+    </form>
+    @if (_people is { } people)
+    {
+      @if (people.Rows.Count == 0)
+      {
+        <p class="mud-typography mud-typography-body2 rp-muted" id="rp-people-empty">@L["No approved hours in that period."]</p>
+      }
+      else
+      {
+        <div class="rp-scroll">
+          <table class="rp-table" id="rp-people">
+            <thead><tr><th>@L["Employee"]</th><th>@L["Week starting"]</th><th class="rp-num">@L["Hours"]</th><th class="rp-num">@L["Billable hours"]</th></tr></thead>
+            <tbody>
+              @foreach (var r in people.Rows)
+              {
+                <tr data-employee="@r.EmployeeNumber">
+                  <td>@($"{r.EmployeeNumber} - {Name(r.NameEn, r.NameAr)}")</td>
+                  <td><bdi dir="ltr">@r.WeekStart.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</bdi></td>
+                  <td class="rp-num"><bdi dir="ltr">@Hours(r.Hours)</bdi></td>
+                  <td class="rp-num"><bdi dir="ltr">@Hours(r.BillableHours)</bdi></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      <ExportButton About="@($"people-{people.CompanyCode}-{people.From}-{people.To}-{people.ProjectCode}")" Export="@((client, arabic) => client.ExportPeopleHoursAsync(people.CompanyCode, people.From, people.To, people.ProjectCode, arabic))" />
+    }
+  </section>
+</div>
+
+@code {
+  private sealed record Company(string Code, string NameEn, string NameAr);
+
+  private List<Company> _companies = [];
+  private string _company = "";
+  private DateOnly _from = new(DateTime.Today.Year, 1, 1);
+  private DateOnly _to = DateOnly.FromDateTime(DateTime.Today);
+  private string _peopleProject = "";
+  private ProjectMarginDto? _margin;
+  private OverrunsDto? _overruns;
+  private PeopleHoursDto? _people;
+
+  private static string Money(decimal amount) => amount.ToString("N2", CultureInfo.InvariantCulture);
+
+  private static string Hours(decimal hours) => hours.ToString("0.##", CultureInfo.InvariantCulture);
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    await RunAsync(async () =>
+    {
+      _companies = await HttpClients.CreateClient(HttpClientNames.WebApi).GetFromJsonAsync<List<Company>>("api/erp-masterdata/companies") ?? [];
+      _company = _companies.FirstOrDefault()?.Code ?? "";
+    });
+    await LoadAsync();
+  }
+
+  private async Task ChooseCompanyAsync(ChangeEventArgs e)
+  {
+    _company = e.Value?.ToString() ?? "";
+    (_people, _margin, _overruns) = (null, null, null);
+    await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    if (_company.Length == 0) return;
+    _people = null;
+    await RunAsync(async () =>
+    {
+      _margin = await Api.GetMarginAsync(_company, _from, _to);
+      _overruns = await Api.GetOverrunsAsync(_company);
+    });
+  }
+
+  private async Task LoadPeopleAsync()
+  {
+    if (_company.Length == 0) return;
+    var project = string.IsNullOrWhiteSpace(_peopleProject) ? null : _peopleProject.Trim();
+    await RunAsync(async () => _people = await Api.GetPeopleHoursAsync(_company, _from, _to, project));
+  }
+}

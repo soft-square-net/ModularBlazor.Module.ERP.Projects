@@ -15,6 +15,10 @@ public static class ProjectsPermissions
     public const string MilestonesComplete = "erp-projects.milestones.complete";
     public const string BillingRead = "erp-projects.billing.read";
     public const string BillingWrite = "erp-projects.billing.write";
+    public const string ReportsRead = "erp-projects.reports.read";
+    public const string ReportsPeople = "erp-projects.reports.people";
+    public const string ReportsExport = "erp-projects.reports.export";
+    public const string Replay = "erp-projects.replay";
 
     public static IReadOnlyList<PermissionDefinition> All { get; } =
     [
@@ -30,6 +34,10 @@ public static class ProjectsPermissions
         new(CostsRead, "View what each project cost by month: the cost of hours (from the cost rates), expense claims and supplier bills (kept apart, as it shows rates)"),
         new(MilestonesComplete, "Mark a fixed-price project's milestone done, or take it back to open (defining milestones needs the project write permission)"),
         new(BillingRead, "View billing runs: the invoice lines, their billing rates and where Finance took each invoice"),
-        new(BillingWrite, "Make a billing run, discard one that was not sent, and send it to Finance as a draft invoice (Finance's own permission to write invoices is needed too)")
+        new(BillingWrite, "Make a billing run, discard one that was not sent, and send it to Finance as a draft invoice (Finance's own permission to write invoices is needed too)"),
+        new(ReportsRead, "View the project margin (hours, cost, billed, margin) and the list of tasks over their budget: it shows what hours cost"),
+        new(ReportsPeople, "View the approved hours of each person by week (kept apart: it is about people; it shows no pay and no rate)"),
+        new(ReportsExport, "Download the project reports as Excel, in English or Arabic"),
+        new(Replay, "Send the projects to Reporting again, for a module added later")
     ];
 }

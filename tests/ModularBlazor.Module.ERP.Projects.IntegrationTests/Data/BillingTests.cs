@@ -98,7 +98,7 @@ public sealed class BillingTests(PostgreSqlDatabase database) : IClassFixture<Po
         var saved = (await new SaveTimesheetHandler(Repo<Timesheet>(context), Repo<EmployeeCopy>(context), Repo<Project>(context), Repo<ProjectSettings>(context), Companies(context))
             .Handle(new SaveTimesheetCommand("HQ", opened.Id, opened.Version, [.. lines.Select(l => new TimesheetLineInput(l.Project, l.Task, Monday.AddDays(l.Day), l.Hours, null, l.Billable))]), Ct)).Value;
         await context.SaveChangesAsync(Ct);
-        MoveTimesheetHandler Move(string user) => new(Repo<Timesheet>(context), Repo<Rate>(context), Repo<EmployeeCopy>(context), Repo<Project>(context), Repo<ProjectSettings>(context), Companies(context), new Access(user), Time);
+        MoveTimesheetHandler Move(string user) => new(Repo<Timesheet>(context), Repo<Rate>(context), Repo<EmployeeCopy>(context), Repo<Project>(context), Repo<ProjectSettings>(context), Companies(context), new Access(user), Time, Snap.Of(context, Time));
         var submitted = (await Move("ann").Handle(new MoveTimesheetCommand("HQ", saved.Id, saved.Version, TimesheetStep.Submit, null), Ct)).Value;
         await context.SaveChangesAsync(Ct);
         (await Move("bob").Handle(new MoveTimesheetCommand("HQ", saved.Id, submitted.Version, TimesheetStep.Approve, null), Ct)).IsSuccess.ShouldBeTrue();
@@ -118,7 +118,7 @@ public sealed class BillingTests(PostgreSqlDatabase database) : IClassFixture<Po
 
     private static async Task SalesPostedAsync(ProjectsDbContext c, SalesPosted e)
     {
-        await new SalesPostedHandler(Repo<BillingRun>(c), Time).HandleAsync(Envelope(ProjectsEvents.SalesPosted, e), Ct);
+        await new SalesPostedHandler(Repo<BillingRun>(c), Time, Snap.Of(c, Time)).HandleAsync(Envelope(ProjectsEvents.SalesPosted, e), Ct);
         await c.SaveChangesAsync(Ct);
     }
 
@@ -163,7 +163,7 @@ public sealed class BillingTests(PostgreSqlDatabase database) : IClassFixture<Po
         var saved = (await new SaveTimesheetHandler(Repo<Timesheet>(context), Repo<EmployeeCopy>(context), Repo<Project>(context), Repo<ProjectSettings>(context), Companies(context))
             .Handle(new SaveTimesheetCommand("HQ", opened.Id, opened.Version, [new TimesheetLineInput("WEB", 1, next, 2m, null, true)]), Ct)).Value;
         await context.SaveChangesAsync(Ct);
-        MoveTimesheetHandler Move(string user) => new(Repo<Timesheet>(context), Repo<Rate>(context), Repo<EmployeeCopy>(context), Repo<Project>(context), Repo<ProjectSettings>(context), Companies(context), new Access(user), Time);
+        MoveTimesheetHandler Move(string user) => new(Repo<Timesheet>(context), Repo<Rate>(context), Repo<EmployeeCopy>(context), Repo<Project>(context), Repo<ProjectSettings>(context), Companies(context), new Access(user), Time, Snap.Of(context, Time));
         var submitted = (await Move("ann").Handle(new MoveTimesheetCommand("HQ", saved.Id, saved.Version, TimesheetStep.Submit, null), Ct)).Value;
         await context.SaveChangesAsync(Ct);
         await Move("bob").Handle(new MoveTimesheetCommand("HQ", saved.Id, submitted.Version, TimesheetStep.Approve, null), Ct);
