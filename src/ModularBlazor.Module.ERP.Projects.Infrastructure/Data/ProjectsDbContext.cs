@@ -5,6 +5,8 @@ using soft.square.net.WebApi.Data;
 using ModularBlazor.Module.ERP.Projects.Core.EmployeeAggregate;
 using ModularBlazor.Module.ERP.Projects.Core.PartyAggregate;
 using ModularBlazor.Module.ERP.Projects.Core.CompanyAggregate;
+using ModularBlazor.Module.ERP.Projects.Core.ProjectAggregate;
+using ModularBlazor.Module.ERP.Projects.Core.RateAggregate;
 
 namespace ModularBlazor.Module.ERP.Projects.Infrastructure.Data;
 
@@ -12,7 +14,7 @@ namespace ModularBlazor.Module.ERP.Projects.Infrastructure.Data;
 /// The module's tenant data: schema "erp_projects" in each tenant's database (table prefix on engines without schemas). The platform's
 /// <see cref="TenantDbContext"/> adds the tenant filter on every <c>ITenantOwned</c> entity, stamps the tenant on save and dispatches domain events.
 /// The mappings are the <c>IEntityTypeConfiguration</c> classes in <c>Data/Config</c>; the migrations, one set per engine, are in <c>Data/Migrations/&lt;Provider&gt;</c>.
-/// The module publishes no events; the integration tables are here for the inbox the host delivers subscribed events to.
+/// The module publishes no events yet; the integration tables are here for the inbox the host delivers subscribed events to.
 /// </summary>
 public sealed class ProjectsDbContext(DbContextOptions<ProjectsDbContext> options, ITenantContext tenant) : TenantDbContext(options, tenant)
 {
@@ -23,6 +25,8 @@ public sealed class ProjectsDbContext(DbContextOptions<ProjectsDbContext> option
     public DbSet<CompanyCopy> Companies => Set<CompanyCopy>();
     public DbSet<PartyCopy> Parties => Set<PartyCopy>();
     public DbSet<EmployeeCopy> Employees => Set<EmployeeCopy>();
+    public DbSet<Project> Projects => Set<Project>();
+    public DbSet<Rate> Rates => Set<Rate>();
 
     protected override void ConfigureModel(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());

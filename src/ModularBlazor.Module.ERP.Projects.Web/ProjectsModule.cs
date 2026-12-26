@@ -7,7 +7,7 @@ namespace ModularBlazor.Module.ERP.Projects.Web;
 
 public sealed class ProjectsModule : IRuntimeModule
 {
-    public ModuleManifest Manifest { get; } = new("erp-projects", "Projects", "0.1.0", "erp-projects")
+    public ModuleManifest Manifest { get; } = new("erp-projects", "Projects", "0.2.0", "erp-projects")
     {
         Description = "ERP projects and timesheets: projects with tasks, hours booked by people and approved by the project manager, billing. P0: the module, with company, customer and employee copies.",
         DefaultSettings = new Dictionary<string, string?> { ["Projects:ApiBaseUrl"] = "" },

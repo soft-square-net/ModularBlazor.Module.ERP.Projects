@@ -31,6 +31,8 @@
   <ItemGroup>
     <!-- The page's source, to check that every text it asks for is translated. -->
     <None Include="..\..\src\ModularBlazor.Module.ERP.Projects.Admin\Pages\Dashboard.razor" Link="Dashboard.razor" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\ModularBlazor.Module.ERP.Projects.Admin\Pages\ProjectList.razor" Link="ProjectList.razor" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\src\ModularBlazor.Module.ERP.Projects.Admin\Pages\Rates.razor" Link="Rates.razor" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

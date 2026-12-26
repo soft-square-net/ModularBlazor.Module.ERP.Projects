@@ -1,0 +1,449 @@
+@page "/erp-projects/projects"
+@inherits ProjectsPageBase
+@using System.Globalization
+@using System.Net.Http.Json
+
+@* Projects: a MudTail data table of the company's projects, a card for the chosen one (facts, tasks with budgets, and the moves: start, hold, resume, complete, cancel) and forms to write a project and its tasks. The cards, the task table and the forms use plain markup: MudTail has no card, editable grid or form components yet. *@
+
+<PageHeader Title="@L["Projects"]" />
+
+<div class="mud-container rp-page">
+  <header class="rp-header">
+    <form class="rp-toolbar" id="rp-filter" @onsubmit="SearchAsync" @onsubmit:preventDefault>
+      <label class="rp-field">@L["Company"]
+        <select id="rp-company" class="mud-input-slot" value="@_company" @onchange="ChooseCompanyAsync" disabled="@Busy">
+          @foreach (var c in _companies)
+          {
+            <option value="@c.Code">@($"{c.Code} - {Name(c.NameEn, c.NameAr)}")</option>
+          }
+        </select>
+      </label>
+      <label class="rp-field">@L["Search"]<input id="rp-f-search" class="mud-input-slot" dir="auto" maxlength="60" @bind="_search" /></label>
+      <label class="rp-field">@L["Status"]
+        <select id="rp-f-status" class="mud-input-slot" @bind="_status">
+          <option value="">@L["All"]</option>
+          @foreach (var s in Statuses)
+          {
+            <option value="@s">@StatusText(s)</option>
+          }
+        </select>
+      </label>
+      <button type="submit" id="rp-f-go" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" disabled="@Busy">@L["Search"]</button>
+      <button type="button" id="rp-new" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="NewProjectAsync" disabled="@(Busy || _company.Length == 0)">@L["New project"]</button>
+    </form>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 rp-error" role="alert">@Error</p>
+  }
+
+  <section class="mud-paper mud-elevation-2 rp-card" id="rp-projects-card">
+    <MudTailDataTable @ref="_table" Columns="Columns" OnRowClick="OpenAsync" EmptyText="@L["No projects."]" />
+    <div class="rp-toolbar"><span class="rp-muted" id="rp-count">@L["{0} projects", _count]</span></div>
+  </section>
+
+  @if (_project is { } p && _form is null)
+  {
+    <section class="mud-paper mud-elevation-2 rp-card" id="rp-project-card">
+      <h2 class="mud-typography mud-typography-h6">@p.Code - @Name(p.NameEn, p.NameAr) - <span id="rp-project-status">@StatusText(p.Status)</span></h2>
+      <dl class="rp-facts">
+        <div><dt>@L["Billing"]</dt><dd id="rp-project-billing">@BillingText(p.BillingType)</dd></div>
+        <div><dt>@L["Customer"]</dt><dd id="rp-project-customer">@(p.CustomerCode is null ? "-" : $"{p.CustomerCode} - {Name(p.CustomerNameEn ?? "", p.CustomerNameAr ?? "")}")</dd></div>
+        <div><dt>@L["Manager"]</dt><dd id="rp-project-manager">@($"{p.ManagerNumber} - {Name(p.ManagerNameEn ?? "", p.ManagerNameAr ?? "")}")</dd></div>
+        <div><dt>@L["Starts"]</dt><dd><bdi dir="ltr">@p.StartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</bdi></dd></div>
+        <div><dt>@L["Ends"]</dt><dd><bdi dir="ltr">@(p.EndDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "-")</bdi></dd></div>
+        <div><dt>@L["Currency"]</dt><dd>@p.Currency</dd></div>
+        <div><dt>@L["Budget hours"]</dt><dd><bdi dir="ltr" id="rp-project-budget">@Qty(p.BudgetHours)</bdi></dd></div>
+        <div><dt>@L["Written by"]</dt><dd>@(p.CreatedBy ?? "-")</dd></div>
+        @if (p.ClosedReason is { } why) { <div><dt>@L["Reason"]</dt><dd id="rp-project-reason">@why</dd></div> }
+      </dl>
+
+      <h3 class="mud-typography mud-typography-subtitle1">@L["Tasks"]</h3>
+      @if (p.Tasks.Count > 0)
+      {
+        <div class="rp-scroll">
+          <table class="rp-table" id="rp-tasks">
+            <thead>
+              <tr><th>@L["No."]</th><th>@L["Task"]</th><th class="rp-num">@L["Budget hours"]</th><th>@L["Status"]</th><th></th></tr>
+            </thead>
+            <tbody>
+              @foreach (var t in OrderedTasks(p))
+              {
+                <tr class="@(t.ParentNumber is null ? "" : "rp-child") @(t.IsActive ? "" : "rp-off")" data-task="@t.Number">
+                  <td><bdi dir="ltr">@t.Number</bdi></td>
+                  <td>@Name(t.NameEn, t.NameAr)</td>
+                  <td class="rp-num"><bdi dir="ltr">@Qty(t.BudgetHours)</bdi></td>
+                  <td>@(t.IsActive ? L["On"] : L["Off"])</td>
+                  <td class="rp-row-actions-cell">
+                    @if (IsOpen(p))
+                    {
+                      <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small rp-t-edit" @onclick="() => StartTask(t)" disabled="@Busy">@L["Edit"]</button>
+                      <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-small rp-t-toggle" @onclick="() => ToggleTaskAsync(t)" disabled="@Busy">@(t.IsActive ? L["Switch off"] : L["Switch on"])</button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      else { <p class="rp-muted" id="rp-no-tasks">@L["No tasks yet. A project needs one before it starts."]</p> }
+      @if (IsOpen(p))
+      {
+        <div class="rp-row-actions">
+          <button type="button" id="rp-add-task" class="mud-button-root mud-button-outlined mud-button-primary mud-button-small" @onclick="() => StartTask(null)" disabled="@Busy">@L["Add a task"]</button>
+        </div>
+      }
+      @if (_task is { } t2)
+      {
+        <form class="rp-form" id="rp-task-form" @onsubmit="SaveTaskAsync" @onsubmit:preventDefault>
+          <label class="rp-field">@L["Name (English)"]<input id="rp-t-en" class="mud-input-slot" dir="ltr" maxlength="200" @bind="t2.NameEn" /></label>
+          <label class="rp-field">@L["Name (Arabic)"]<input id="rp-t-ar" class="mud-input-slot" dir="rtl" maxlength="200" @bind="t2.NameAr" /></label>
+          <label class="rp-field">@L["Under task"]
+            <select id="rp-t-parent" class="mud-input-slot" @bind="t2.ParentNumber">
+              <option value="">@L["None (a top task)"]</option>
+              @foreach (var top in p.Tasks.Where(x => x.ParentNumber is null && x.IsActive && x.Number != t2.Number))
+              {
+                <option value="@top.Number">@($"{top.Number} - {Name(top.NameEn, top.NameAr)}")</option>
+              }
+            </select>
+          </label>
+          <label class="rp-field">@L["Budget hours"]<input id="rp-t-hours" type="number" step="0.25" min="0" class="mud-input-slot" dir="ltr" required @bind="t2.BudgetHours" /></label>
+          <div class="rp-row-actions">
+            <button type="submit" id="rp-t-save" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
+            <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _task = null">@L["Cancel"]</button>
+          </div>
+        </form>
+      }
+
+      <div class="rp-row-actions">
+        @if (p.Status == "draft")
+        {
+          <button type="button" id="rp-edit" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="EditProject" disabled="@Busy">@L["Edit"]</button>
+          <button type="button" id="rp-activate" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="() => MoveAsync(() => Api.ActivateProjectAsync(_company, p.Id, new ProjectVersionBody { Version = p.Version }))" disabled="@Busy">@L["Start the project"]</button>
+          <button type="button" id="rp-delete" class="mud-button-root mud-button-text mud-button-error mud-button-medium" @onclick="DeleteAsync" disabled="@Busy">@L["Delete"]</button>
+        }
+        else if (p.Status == "active")
+        {
+          <button type="button" id="rp-edit" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="EditProject" disabled="@Busy">@L["Edit"]</button>
+          <button type="button" id="rp-hold" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="() => MoveAsync(() => Api.HoldProjectAsync(_company, p.Id, new ProjectVersionBody { Version = p.Version }))" disabled="@Busy">@L["Put on hold"]</button>
+          <button type="button" id="rp-complete" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="() => MoveAsync(() => Api.CompleteProjectAsync(_company, p.Id, new ProjectVersionBody { Version = p.Version }))" disabled="@Busy">@L["Complete"]</button>
+        }
+        else if (p.Status == "on-hold")
+        {
+          <button type="button" id="rp-edit" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="EditProject" disabled="@Busy">@L["Edit"]</button>
+          <button type="button" id="rp-resume" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="() => MoveAsync(() => Api.ResumeProjectAsync(_company, p.Id, new ProjectVersionBody { Version = p.Version }))" disabled="@Busy">@L["Resume"]</button>
+          <button type="button" id="rp-complete" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" @onclick="() => MoveAsync(() => Api.CompleteProjectAsync(_company, p.Id, new ProjectVersionBody { Version = p.Version }))" disabled="@Busy">@L["Complete"]</button>
+        }
+        @if (IsOpen(p))
+        {
+          <button type="button" id="rp-cancel" class="mud-button-root mud-button-outlined mud-button-error mud-button-medium" @onclick="() => _cancelling = true" disabled="@Busy">@L["Cancel the project"]</button>
+        }
+      </div>
+      @if (_cancelling)
+      {
+        <form class="rp-form" id="rp-cancel-form" @onsubmit="CancelAsync" @onsubmit:preventDefault>
+          <label class="rp-field">@L["Reason"]<input id="rp-cancel-reason" class="mud-input-slot" dir="auto" required maxlength="500" @bind="_reason" /></label>
+          <div class="rp-row-actions">
+            <button type="submit" id="rp-cancel-go" class="mud-button-root mud-button-filled mud-button-error mud-button-medium" disabled="@Busy">@L["Cancel the project"]</button>
+            <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _cancelling = false">@L["Close"]</button>
+          </div>
+        </form>
+      }
+    </section>
+  }
+
+  @if (_form is { } f)
+  {
+    <section class="mud-paper mud-elevation-2 rp-card" id="rp-project-form-card">
+      <h2 class="mud-typography mud-typography-h6">@(f.Id is null ? L["New project"] : L["Edit project"])</h2>
+      <form id="rp-project-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+        <div class="rp-form">
+          <label class="rp-field">@L["Code"]<input id="rp-p-code" class="mud-input-slot" dir="ltr" required maxlength="20" disabled="@(f.Id is not null)" @bind="f.Code" /></label>
+          <label class="rp-field">@L["Name (English)"]<input id="rp-p-en" class="mud-input-slot" dir="ltr" maxlength="200" @bind="f.NameEn" /></label>
+          <label class="rp-field">@L["Name (Arabic)"]<input id="rp-p-ar" class="mud-input-slot" dir="rtl" maxlength="200" @bind="f.NameAr" /></label>
+          <label class="rp-field">@L["Billing"]
+            <select id="rp-p-billing" class="mud-input-slot" disabled="@(f.Id is not null && f.Status != "draft")" @bind="f.BillingType">
+              @foreach (var b in BillingTypes)
+              {
+                <option value="@b">@BillingText(b)</option>
+              }
+            </select>
+          </label>
+          @if (f.BillingType != "internal")
+          {
+            <label class="rp-field">@L["Customer"]
+              <select id="rp-p-customer" class="mud-input-slot" @bind="f.CustomerCode">
+                <option value="">@L["Choose a customer"]</option>
+                @foreach (var c in _customers)
+                {
+                  <option value="@c.Code">@($"{c.Code} - {Name(c.NameEn, c.NameAr)}")</option>
+                }
+              </select>
+            </label>
+          }
+          <label class="rp-field">@L["Manager"]
+            <select id="rp-p-manager" class="mud-input-slot" required @bind="f.ManagerNumber">
+              <option value="">@L["Choose an employee"]</option>
+              @foreach (var e in _employees)
+              {
+                <option value="@e.Number">@($"{e.Number} - {Name(e.NameEn, e.NameAr)}")</option>
+              }
+            </select>
+          </label>
+          <label class="rp-field">@L["Starts"]<input id="rp-p-start" type="date" class="mud-input-slot" dir="ltr" required @bind="f.StartDate" /></label>
+          <label class="rp-field">@L["Ends"]<input id="rp-p-end" type="date" class="mud-input-slot" dir="ltr" @bind="f.EndDate" /></label>
+        </div>
+        <div class="rp-row-actions">
+          <button type="submit" id="rp-p-save" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _form = null">@L["Cancel"]</button>
+        </div>
+      </form>
+    </section>
+  }
+</div>
+
+@code {
+  private static readonly string[] Statuses = ["draft", "active", "on-hold", "completed", "cancelled"];
+  private static readonly string[] BillingTypes = ["time-and-materials", "fixed-price", "internal"];
+
+  private sealed record Company(string Code, string NameEn, string NameAr);
+
+  private sealed class ProjectForm
+  {
+    public int? Id { get; set; }
+    public int Version { get; set; }
+    public string Status { get; set; } = "draft";
+    public string Code { get; set; } = "";
+    public string? NameEn { get; set; }
+    public string? NameAr { get; set; }
+    public string BillingType { get; set; } = "time-and-materials";
+    public string CustomerCode { get; set; } = "";
+    public string ManagerNumber { get; set; } = "";
+    public DateOnly StartDate { get; set; } = DateOnly.FromDateTime(DateTime.UtcNow);
+    public DateOnly? EndDate { get; set; }
+  }
+
+  private sealed class TaskForm
+  {
+    public int? Number { get; set; }
+    public string? NameEn { get; set; }
+    public string? NameAr { get; set; }
+    public string ParentNumber { get; set; } = "";
+    public decimal BudgetHours { get; set; }
+  }
+
+  private List<Company> _companies = [];
+  private string _company = "";
+  private string _status = "";
+  private string _search = "";
+  private int _count;
+  private List<CustomerDto> _customers = [];
+  private List<EmployeeDto> _employees = [];
+  private ProjectDto? _project;
+  private ProjectForm? _form;
+  private TaskForm? _task;
+  private bool _cancelling;
+  private string _reason = "";
+  private MudTailDataTable? _table;
+  private List<object>? _rows;
+
+  private IReadOnlyList<object> Columns =>
+  [
+    new { key = "code", title = L["Code"].Value, width = "140px" },
+    new { key = "name", title = L["Name"].Value },
+    new { key = "billing", title = L["Billing"].Value, width = "170px" },
+    new { key = "manager", title = L["Manager"].Value, width = "140px" },
+    new { key = "tasks", title = L["Tasks"].Value, width = "100px" },
+    new { key = "budget", title = L["Budget hours"].Value, width = "130px" },
+    new { key = "status", title = L["Status"].Value, width = "120px" },
+  ];
+
+  private string StatusText(string status) => status switch
+  {
+    "active" => L["Active"].Value,
+    "on-hold" => L["On hold"].Value,
+    "completed" => L["Completed"].Value,
+    "cancelled" => L["Cancelled"].Value,
+    _ => L["Draft"].Value
+  };
+
+  private string BillingText(string type) => type switch
+  {
+    "fixed-price" => L["Fixed price"].Value,
+    "internal" => L["Internal"].Value,
+    _ => L["Time and materials"].Value
+  };
+
+  private static bool IsOpen(ProjectDto p) => p.Status is "draft" or "active" or "on-hold";
+
+  /// <summary>Top tasks in order, each followed by the tasks under it.</summary>
+  private static IEnumerable<ProjectTaskDto> OrderedTasks(ProjectDto p) =>
+    p.Tasks.Where(t => t.ParentNumber is null).OrderBy(t => t.Number)
+      .SelectMany(top => new[] { top }.Concat(p.Tasks.Where(c => c.ParentNumber == top.Number).OrderBy(c => c.Number)));
+
+  private static string Qty(decimal amount) => amount.ToString("0.##", CultureInfo.InvariantCulture);
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (firstRender)
+    {
+      await RunAsync(async () =>
+      {
+        _companies = await HttpClients.CreateClient(HttpClientNames.WebApi).GetFromJsonAsync<List<Company>>("api/erp-masterdata/companies") ?? [];
+        _company = _companies.FirstOrDefault()?.Code ?? "";
+      });
+      await LoadAsync();
+    }
+    if (_rows is { } rows && _table is not null)
+    {
+      _rows = null;
+      await _table.SetDataAsync(rows);
+    }
+  }
+
+  private async Task ChooseCompanyAsync(ChangeEventArgs e)
+  {
+    _company = e.Value?.ToString() ?? "";
+    (_project, _form, _task, _cancelling) = (null, null, null, false);
+    await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    if (_company.Length == 0) return;
+    await RunAsync(async () =>
+    {
+      var list = await Api.ListProjectsAsync(_company, string.IsNullOrEmpty(_status) ? null : _status, string.IsNullOrWhiteSpace(_search) ? null : _search);
+      _count = list.Count;
+      _rows = [.. list.Select(p => (object)new
+      {
+        id = p.Id.ToString(CultureInfo.InvariantCulture), code = p.Code, name = Name(p.NameEn, p.NameAr), billing = BillingText(p.BillingType), manager = p.ManagerNumber,
+        tasks = p.Tasks.ToString(CultureInfo.InvariantCulture), budget = Qty(p.BudgetHours), status = StatusText(p.Status),
+      })];
+    });
+  }
+
+  private Task SearchAsync() => LoadAsync();
+
+  private async Task OpenAsync(string id)
+  {
+    if (!int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var number)) return;
+    (_form, _task, _cancelling) = (null, null, false);
+    await RunAsync(async () => _project = await Api.GetProjectAsync(_company, number));
+  }
+
+  private async Task LoadChoicesAsync()
+  {
+    _customers = [.. await Api.ListCustomersAsync(null, true)];
+    _employees = [.. await Api.ListEmployeesAsync(_company, null, true)];
+  }
+
+  private async Task NewProjectAsync()
+  {
+    _project = null;
+    (_task, _cancelling) = (null, false);
+    await RunAsync(async () =>
+    {
+      await LoadChoicesAsync();
+      _form = new ProjectForm();
+    });
+  }
+
+  private async Task EditProjectAsync()
+  {
+    if (_project is not { } p) return;
+    await RunAsync(async () =>
+    {
+      await LoadChoicesAsync();
+      _form = new ProjectForm
+      {
+        Id = p.Id, Version = p.Version, Status = p.Status, Code = p.Code, NameEn = p.NameEn, NameAr = p.NameAr, BillingType = p.BillingType, CustomerCode = p.CustomerCode ?? "",
+        ManagerNumber = p.ManagerNumber, StartDate = p.StartDate, EndDate = p.EndDate
+      };
+    });
+  }
+
+  private void EditProject() => _ = EditProjectAsync();
+
+  private async Task SaveAsync()
+  {
+    if (_form is not { } f) return;
+    var input = new ProjectInput
+    {
+      Code = f.Code, NameEn = f.NameEn, NameAr = f.NameAr, BillingType = f.BillingType, CustomerCode = f.BillingType == "internal" || f.CustomerCode.Length == 0 ? null : f.CustomerCode,
+      ManagerNumber = f.ManagerNumber, StartDate = f.StartDate, EndDate = f.EndDate
+    };
+    var saved = await RunAsync(async () =>
+    {
+      _project = f.Id is { } id
+        ? await Api.UpdateProjectAsync(_company, id, new ProjectEdit { Version = f.Version, Input = input })
+        : await Api.CreateProjectAsync(_company, new NewProject { Input = input });
+      await MudTail.ToastAsync(L["Saved."], "success");
+      _form = null;
+    });
+    if (saved) await LoadAsync();
+  }
+
+  private async Task MoveAsync(Func<Task<ProjectDto>> move)
+  {
+    var moved = await RunAsync(async () =>
+    {
+      _project = await move();
+      _cancelling = false;
+      await MudTail.ToastAsync(L["Saved."], "success");
+    });
+    if (moved) await LoadAsync();
+  }
+
+  private Task CancelAsync() =>
+    _project is { } p ? MoveAsync(() => Api.CancelProjectAsync(_company, p.Id, new CancelBody { Version = p.Version, Reason = _reason })) : Task.CompletedTask;
+
+  private async Task DeleteAsync()
+  {
+    if (_project is not { } p) return;
+    var deleted = await RunAsync(async () =>
+    {
+      await Api.DeleteProjectAsync(_company, p.Id);
+      _project = null;
+      await MudTail.ToastAsync(L["Deleted."], "success");
+    });
+    if (deleted) await LoadAsync();
+  }
+
+  private void StartTask(ProjectTaskDto? t) =>
+    _task = t is null
+      ? new TaskForm()
+      : new TaskForm { Number = t.Number, NameEn = t.NameEn, NameAr = t.NameAr, ParentNumber = t.ParentNumber?.ToString(CultureInfo.InvariantCulture) ?? "", BudgetHours = t.BudgetHours };
+
+  private async Task SaveTaskAsync()
+  {
+    if (_project is not { } p || _task is not { } t) return;
+    var input = new TaskInput
+    {
+      NameEn = t.NameEn, NameAr = t.NameAr, BudgetHours = t.BudgetHours,
+      ParentNumber = int.TryParse(t.ParentNumber, NumberStyles.None, CultureInfo.InvariantCulture, out var parent) ? parent : null
+    };
+    var saved = await RunAsync(async () =>
+    {
+      _project = t.Number is { } number
+        ? await Api.EditTaskAsync(_company, p.Id, number, new TaskEdit { Version = p.Version, Input = input })
+        : await Api.AddTaskAsync(_company, p.Id, new NewTask { Version = p.Version, Input = input });
+      await MudTail.ToastAsync(L["Saved."], "success");
+      _task = null;
+    });
+    if (saved) await LoadAsync();
+  }
+
+  private async Task ToggleTaskAsync(ProjectTaskDto t)
+  {
+    if (_project is not { } p) return;
+    var done = await RunAsync(async () =>
+    {
+      _project = await Api.SetTaskActiveAsync(_company, p.Id, t.Number, new TaskActiveBody { Version = p.Version, Active = !t.IsActive });
+      await MudTail.ToastAsync(L["Saved."], "success");
+    });
+    if (done) await LoadAsync();
+  }
+}

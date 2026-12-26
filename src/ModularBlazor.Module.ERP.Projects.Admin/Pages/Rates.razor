@@ -1,0 +1,210 @@
+@page "/erp-projects/rates"
+@inherits ProjectsPageBase
+@using System.Globalization
+@using System.Net.Http.Json
+
+@* Rates: what each person costs and is billed per hour, as dated rows (typed here, never read from Payroll). A table of the rows, a form to add one and a form to change the amounts of a row that has not taken effect yet. MudTail has no editable grid or form components yet, so the table and forms use plain markup. *@
+
+<PageHeader Title="@L["Rates"]" />
+
+<div class="mud-container rp-page">
+  <header class="rp-header">
+    <form class="rp-toolbar" id="rp-filter" @onsubmit="LoadAsync" @onsubmit:preventDefault>
+      <label class="rp-field">@L["Company"]
+        <select id="rp-company" class="mud-input-slot" value="@_company" @onchange="ChooseCompanyAsync" disabled="@Busy">
+          @foreach (var c in _companies)
+          {
+            <option value="@c.Code">@($"{c.Code} - {Name(c.NameEn, c.NameAr)}")</option>
+          }
+        </select>
+      </label>
+      <label class="rp-field">@L["Person"]
+        <select id="rp-f-employee" class="mud-input-slot" @bind="_employeeFilter">
+          <option value="">@L["Everyone"]</option>
+          @foreach (var e in _employees)
+          {
+            <option value="@e.Number">@($"{e.Number} - {Name(e.NameEn, e.NameAr)}")</option>
+          }
+        </select>
+      </label>
+      <button type="submit" id="rp-f-go" class="mud-button-root mud-button-outlined mud-button-primary mud-button-medium" disabled="@Busy">@L["Search"]</button>
+      <button type="button" id="rp-new" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" @onclick="NewRate" disabled="@(Busy || _company.Length == 0)">@L["New rate"]</button>
+    </form>
+  </header>
+
+  @if (Error is not null)
+  {
+    <p class="mud-typography mud-typography-body2 rp-error" role="alert">@Error</p>
+  }
+
+  <section class="mud-paper mud-elevation-2 rp-card" id="rp-rates-card">
+    @if (_rates.Count > 0)
+    {
+      <div class="rp-scroll">
+        <table class="rp-table" id="rp-rates">
+          <thead>
+            <tr><th>@L["Person"]</th><th>@L["Project"]</th><th>@L["From"]</th><th class="rp-num">@L["Cost per hour"]</th><th class="rp-num">@L["Billing per hour"]</th><th>@L["Role"]</th><th></th></tr>
+          </thead>
+          <tbody>
+            @foreach (var r in _rates)
+            {
+              <tr data-rate="@r.Id">
+                <td>@($"{r.EmployeeNumber} - {Name(r.EmployeeNameEn ?? "", r.EmployeeNameAr ?? "")}")</td>
+                <td>@(r.ProjectCode ?? L["Every project"].Value)</td>
+                <td><bdi dir="ltr">@r.EffectiveFrom.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</bdi></td>
+                <td class="rp-num"><bdi dir="ltr">@Money(r.CostRate) @r.Currency</bdi></td>
+                <td class="rp-num"><bdi dir="ltr">@Money(r.BillingRate) @r.Currency</bdi></td>
+                <td>@(r.Role ?? "-")</td>
+                <td class="rp-row-actions-cell">
+                  @if (r.CanBeChanged)
+                  {
+                    <button type="button" class="mud-button-root mud-button-text mud-button-primary mud-button-small rp-r-edit" @onclick="() => EditRate(r)" disabled="@Busy">@L["Edit"]</button>
+                    <button type="button" class="mud-button-root mud-button-text mud-button-error mud-button-small rp-r-delete" @onclick="() => DeleteAsync(r)" disabled="@Busy">@L["Delete"]</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+    else { <p class="rp-muted" id="rp-no-rates">@L["No rates."]</p> }
+    <p class="mud-typography mud-typography-body2 rp-muted">@L["A rate that took effect before today is history. To change it, add a new rate with a later date."]</p>
+  </section>
+
+  @if (_form is { } f)
+  {
+    <section class="mud-paper mud-elevation-2 rp-card" id="rp-rate-form-card">
+      <h2 class="mud-typography mud-typography-h6">@(f.Id is null ? L["New rate"] : L["Edit rate"])</h2>
+      <form id="rp-rate-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+        <div class="rp-form">
+          <label class="rp-field">@L["Person"]
+            <select id="rp-r-employee" class="mud-input-slot" required disabled="@(f.Id is not null)" @bind="f.EmployeeNumber">
+              <option value="">@L["Choose an employee"]</option>
+              @foreach (var e in _employees)
+              {
+                <option value="@e.Number">@($"{e.Number} - {Name(e.NameEn, e.NameAr)}")</option>
+              }
+            </select>
+          </label>
+          <label class="rp-field">@L["Project"]
+            <select id="rp-r-project" class="mud-input-slot" disabled="@(f.Id is not null)" @bind="f.ProjectCode">
+              <option value="">@L["Every project"]</option>
+              @foreach (var p in _projects)
+              {
+                <option value="@p.Code">@($"{p.Code} - {Name(p.NameEn, p.NameAr)}")</option>
+              }
+            </select>
+          </label>
+          <label class="rp-field">@L["From"]<input id="rp-r-from" type="date" class="mud-input-slot" dir="ltr" required disabled="@(f.Id is not null)" @bind="f.EffectiveFrom" /></label>
+          <label class="rp-field">@L["Cost per hour"]<input id="rp-r-cost" type="number" step="0.01" min="0" class="mud-input-slot" dir="ltr" required @bind="f.CostRate" /></label>
+          <label class="rp-field">@L["Billing per hour"]<input id="rp-r-billing" type="number" step="0.01" min="0" class="mud-input-slot" dir="ltr" required @bind="f.BillingRate" /></label>
+          <label class="rp-field">@L["Role"]<input id="rp-r-role" class="mud-input-slot" dir="auto" maxlength="100" @bind="f.Role" /></label>
+        </div>
+        <div class="rp-row-actions">
+          <button type="submit" id="rp-r-save" class="mud-button-root mud-button-filled mud-button-primary mud-button-medium" disabled="@Busy">@L["Save"]</button>
+          <button type="button" class="mud-button-root mud-button-text mud-button-surface mud-button-medium" @onclick="() => _form = null">@L["Cancel"]</button>
+        </div>
+      </form>
+    </section>
+  }
+</div>
+
+@code {
+  private sealed record Company(string Code, string NameEn, string NameAr);
+
+  private sealed class RateForm
+  {
+    public int? Id { get; set; }
+    public int Version { get; set; }
+    public string EmployeeNumber { get; set; } = "";
+    public string ProjectCode { get; set; } = "";
+    public DateOnly EffectiveFrom { get; set; } = DateOnly.FromDateTime(DateTime.UtcNow);
+    public decimal CostRate { get; set; }
+    public decimal BillingRate { get; set; }
+    public string? Role { get; set; }
+  }
+
+  private List<Company> _companies = [];
+  private string _company = "";
+  private string _employeeFilter = "";
+  private List<EmployeeDto> _employees = [];
+  private List<ProjectSummaryDto> _projects = [];
+  private List<RateDto> _rates = [];
+  private RateForm? _form;
+
+  private static string Money(decimal amount) => amount.ToString("N2", CultureInfo.InvariantCulture);
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender) return;
+    await RunAsync(async () =>
+    {
+      _companies = await HttpClients.CreateClient(HttpClientNames.WebApi).GetFromJsonAsync<List<Company>>("api/erp-masterdata/companies") ?? [];
+      _company = _companies.FirstOrDefault()?.Code ?? "";
+    });
+    await ChooseAsync();
+  }
+
+  private async Task ChooseCompanyAsync(ChangeEventArgs e)
+  {
+    _company = e.Value?.ToString() ?? "";
+    _employeeFilter = "";
+    await ChooseAsync();
+  }
+
+  /// <summary>Loads the company's people and projects for the pickers, then the rows.</summary>
+  private async Task ChooseAsync()
+  {
+    _form = null;
+    if (_company.Length == 0) return;
+    await RunAsync(async () =>
+    {
+      _employees = [.. await Api.ListEmployeesAsync(_company, null, false)];
+      _projects = [.. await Api.ListProjectsAsync(_company, null, null)];
+    });
+    await LoadAsync();
+  }
+
+  private async Task LoadAsync()
+  {
+    if (_company.Length == 0) return;
+    await RunAsync(async () => _rates = [.. await Api.ListRatesAsync(_company, string.IsNullOrEmpty(_employeeFilter) ? null : _employeeFilter, null)]);
+  }
+
+  private void NewRate() => _form = new RateForm { EmployeeNumber = _employeeFilter };
+
+  private void EditRate(RateDto r) =>
+    _form = new RateForm { Id = r.Id, Version = r.Version, EmployeeNumber = r.EmployeeNumber, ProjectCode = r.ProjectCode ?? "", EffectiveFrom = r.EffectiveFrom, CostRate = r.CostRate, BillingRate = r.BillingRate, Role = r.Role };
+
+  private async Task SaveAsync()
+  {
+    if (_form is not { } f) return;
+    var saved = await RunAsync(async () =>
+    {
+      if (f.Id is { } id)
+        await Api.UpdateRateAsync(_company, id, new RateEdit { Version = f.Version, Change = new RateChange { CostRate = f.CostRate, BillingRate = f.BillingRate, Role = f.Role } });
+      else
+        await Api.CreateRateAsync(_company, new NewRate
+        {
+          Input = new RateInput
+          {
+            EmployeeNumber = f.EmployeeNumber, ProjectCode = f.ProjectCode.Length == 0 ? null : f.ProjectCode, EffectiveFrom = f.EffectiveFrom, CostRate = f.CostRate, BillingRate = f.BillingRate, Role = f.Role
+          }
+        });
+      await MudTail.ToastAsync(L["Saved."], "success");
+      _form = null;
+    });
+    if (saved) await LoadAsync();
+  }
+
+  private async Task DeleteAsync(RateDto r)
+  {
+    var deleted = await RunAsync(async () =>
+    {
+      await Api.DeleteRateAsync(_company, r.Id);
+      await MudTail.ToastAsync(L["Deleted."], "success");
+    });
+    if (deleted) await LoadAsync();
+  }
+}

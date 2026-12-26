@@ -10,6 +10,8 @@ public sealed class ProjectsRoutes : ICarterModule
         // Problem details on the module's own groups (module code, unloads with it). One tag keeps one typed client (ProjectsClient).
         DashboardEndpoints.Map(app.MapGroup("/dashboard").WithTags("Projects").AddEndpointFilter<ProjectsProblemsFilter>());
         CustomerEndpoints.Map(app.MapGroup("/customers").WithTags("Projects").AddEndpointFilter<ProjectsProblemsFilter>());
+        ProjectEndpoints.Map(app.MapGroup("/projects").WithTags("Projects").AddEndpointFilter<ProjectsProblemsFilter>());
+        RateEndpoints.Map(app.MapGroup("/rates").WithTags("Projects").AddEndpointFilter<ProjectsProblemsFilter>());
         CustomerEndpoints.MapEmployees(app.MapGroup("/employees").WithTags("Projects").AddEndpointFilter<ProjectsProblemsFilter>());
     }
 }

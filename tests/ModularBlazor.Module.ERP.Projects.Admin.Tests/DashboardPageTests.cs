@@ -31,7 +31,7 @@ public sealed class DashboardPageTests : ProjectsTestContext
         var page = Render();
 
         page.Find("#rp-company-name").TextContent.ShouldBe("دار النيل");
-        page.Find("#rp-empty").TextContent.ShouldContain("لا يوجد تصنيع بعد");
+        page.Find("#rp-empty").TextContent.ShouldContain("لا توجد مشاريع بعد");
         page.Markup.ShouldNotContain("No projects yet");
     });
 
@@ -49,7 +49,7 @@ public sealed class DashboardPageTests : ProjectsTestContext
         var resource = typeof(Dashboard).Assembly.GetManifestResourceNames().Where(n => n.EndsWith("ar.json", StringComparison.Ordinal)).ShouldHaveSingleItem();
         var ar = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(typeof(Dashboard).Assembly.GetManifestResourceStream(resource)!)!;
         var en = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(typeof(Dashboard).Assembly.GetManifestResourceStream(resource.Replace("ar.json", "en.json"))!)!;
-        var keys = new[] { "Dashboard.razor" }
+        var keys = new[] { "Dashboard.razor", "ProjectList.razor", "Rates.razor" }
             .SelectMany(file => System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, file)), "L\\[\"(.*?)\"[\\],]").Select(m => m.Groups[1].Value))
             .Distinct().ToList();
 
