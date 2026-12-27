@@ -2,7 +2,7 @@
 
 Projects and timesheets for the ModularBlazor ERP: projects with tasks, hours booked by people and approved by the project manager, costs charged to a project, billing. See `erp-architecture-plan.md`, phase 15 (slices P0 to P6).
 
-**Status: P5 (module version 0.6.0).** Weekly timesheets with approval and their cost entry to Finance, projects with tasks, and the cost and billing rates of people as dated rows, on top of P0's own copies of MasterData's companies (`erp-masterdata.company-changed.v1`) and customers (`erp-masterdata.party-changed.v1`) and of HR's employees (`erp-hr.employee-changed.v1`: who, company, status and department; **never pay**). **Costs on a project** (P3): the claims and supplier bills that name a project, with the hours, as totals per project and month. **Billing** (P4): milestones of fixed-price projects, billing runs that turn approved hours, booked costs and done milestones into a draft invoice in Finance, and Finance's events that carry the invoice back.
+**Status: P6, phase 15 complete (module version 0.6.0).** Weekly timesheets with approval and their cost entry to Finance, projects with tasks, and the cost and billing rates of people as dated rows, on top of P0's own copies of MasterData's companies (`erp-masterdata.company-changed.v1`) and customers (`erp-masterdata.party-changed.v1`) and of HR's employees (`erp-hr.employee-changed.v1`: who, company, status and department; **never pay**). **Costs on a project** (P3): the claims and supplier bills that name a project, with the hours, as totals per project and month. **Billing** (P4): milestones of fixed-price projects, billing runs that turn approved hours, booked costs and done milestones into a draft invoice in Finance, and Finance's events that carry the invoice back.
 
 - **API** (`/api/erp-projects`), thirteen permissions:
   - `erp-projects.read`: `dashboard/{company}` (header only until P5), `customers?search=&activeOnly=` (up to 500, by code) and `employees/{company}?search=&workingOnly=` (up to 500, by number).
@@ -45,7 +45,7 @@ Projects and timesheets for the ModularBlazor ERP: projects with tasks, hours bo
 | P3 **Done** | Costs on a project: the project code on Expenses claims and Finance purchase bills, totals per project and month (Expenses 0.6.0, Finance 0.3.0, Projects 0.4.0) |
 | P4 **Built (local)** | Billing: time and materials runs, fixed-price milestones, billed marks, draft invoices in Finance, credit notes and deleted drafts free the lines (Projects 0.5.0, Finance 0.4.0) |
 | P5 **Built (local)** | Reports and Excel (margin, hours by person, overruns), the project event and replay, the Projects tile on Reporting (Projects 0.6.0, Reporting 0.10.0) |
-| P6 | Run in the Suite end to end |
+| P6 **Done** | Run in the Suite end to end (cost 1,575 = Finance's trial balance for the project's cost centre; invoices posted; replay) |
 
 Assumed until answered: see the plan, phase 15 (rates typed here, approver is the project manager, no percent-of-completion, retention or advances).
 
